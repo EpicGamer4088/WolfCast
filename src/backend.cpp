@@ -43,7 +43,7 @@ Backend::Backend(QObject *parent) : QObject(parent) {
         for (const QString &line : output.split('\n')) {
             if (!line.startsWith("=;")) continue;
             const auto parts = line.split(';');
-            if (parts.size() < 9 || parts[4] != "_airplay._tcp") continue;
+            if (parts.size() < 9 || parts[4] != (m_scanCast ? "_googlecast._tcp" : "_airplay._tcp")) continue;
             const QString ip = parts[7];
             if (!validAddress(ip)) continue;
             bool found = false;
@@ -82,6 +82,16 @@ QString Backend::senderPath() const {
     return QStandardPaths::findExecutable("doubletake");
 }
 
+static QString castSenderPath() {
+    const QString testSender = qEnvironmentVariable("WOLFCAST_TEST_CAST_SENDER");
+    if (!testSender.isEmpty()) return testSender;
+    const QString local = QCoreApplication::applicationDirPath() + "/../vendor/castmirror/castmirror";
+    if (QFileInfo::exists(local)) return QFileInfo(local).canonicalFilePath();
+    const QString adjacent = QCoreApplication::applicationDirPath() + "/castmirror-wolfcast";
+    if (QFileInfo::exists(adjacent)) return adjacent;
+    return QStandardPaths::findExecutable("castmirror-wolfcast");
+}
+
 void Backend::readAccent() {
     QFile f(QDir::homePath() + "/.local/state/omarchy/current/theme/colors.toml");
     if (!f.open(QIODevice::ReadOnly)) return;
@@ -91,38 +101,45 @@ void Backend::readAccent() {
 }
 
 void Backend::appendLog(const QString &value) {
-    m_log += value;
+    static const QRegularExpression ansi("\\x1b\\[[0-9;]*[A-Za-z]");
+    const QString clean = QString(value).remove(ansi);
+    m_log += clean;
     if (m_log.size() > 16000) m_log = m_log.right(16000);
-    if (value.contains("screen capture started", Qt::CaseInsensitive) || value.contains("mirroring", Qt::CaseInsensitive))
-        m_status = tr("Übertragung läuft oder wird eingerichtet.");
+    if (clean.contains("screen capture started", Qt::CaseInsensitive) || clean.contains("Streaming. Press"))
+        m_status = tr("Übertragung läuft.");
     emit changed();
 }
 
-void Backend::scan() {
+void Backend::scan(bool chromecast) {
     if (m_scan.state() != QProcess::NotRunning) return;
+    m_scanCast = chromecast;
     const QString avahi = QStandardPaths::findExecutable("avahi-browse");
     if (avahi.isEmpty()) { m_status = tr("avahi-browse fehlt. IP-Adresse manuell eingeben."); emit changed(); return; }
-    m_status = tr("Suche nach AirPlay-Empfängern …"); emit changed();
-    m_scan.start(avahi, {"-ptr", "_airplay._tcp"});
+    m_status = chromecast ? tr("Suche nach Chromecast-Empfängern …") : tr("Suche nach AirPlay-Empfängern …"); emit changed();
+    m_scan.start(avahi, {"-ptr", chromecast ? "_googlecast._tcp" : "_airplay._tcp"});
 }
 
-void Backend::start(const QString &address, const QString &pin, bool audio) {
+void Backend::start(const QString &address, const QString &pin, bool audio, bool chromecast) {
     if (streaming()) return;
     const QString target = address.trimmed();
     if (!validAddress(target)) { m_status = tr("Bitte gültige IP-Adresse oder Hostnamen eingeben."); emit changed(); return; }
-    if (!validPin(pin)) { m_status = tr("Die PIN muss 4 bis 8 Ziffern haben."); emit changed(); return; }
-    const QString sender = senderPath();
-    if (sender.isEmpty()) { m_status = tr("doubletake fehlt. Bitte Installationsanleitung lesen."); emit changed(); return; }
+    if (!chromecast && !validPin(pin)) { m_status = tr("Die PIN muss 4 bis 8 Ziffern haben."); emit changed(); return; }
+    const QString sender = chromecast ? castSenderPath() : senderPath();
+    if (sender.isEmpty()) { m_status = tr("Übertragungssender fehlt. Bitte Installationsanleitung lesen."); emit changed(); return; }
     m_log.clear();
     QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
-    if (!pin.isEmpty()) env.insert("DOUBLETAKE_CODE", pin);
+    if (!chromecast && !pin.isEmpty()) env.insert("DOUBLETAKE_CODE", pin);
     else env.remove("DOUBLETAKE_CODE");
     m_sender.setProcessEnvironment(env);
     m_sender.setProgram(sender);
-    QStringList args{"-target", target, "-resolution", "1920x1080", "-video-codec", "h264"};
-    // Cynap may use the displayed code for HTTP Digest while rejecting a new
-    // AirPlay pair-setup request. Let doubletake negotiate pairing as needed.
-    if (!audio) args << "-no-audio";
+    QStringList args;
+    if (chromecast) {
+        args = {"--device", target, "--display", "0", "--preset", "Balanced"};
+        if (!audio) args << "--no-audio";
+    } else {
+        args = {"-target", target, "-resolution", "1920x1080", "-video-codec", "h264"};
+        if (!audio) args << "-no-audio";
+    }
     m_sender.setArguments(args);
     m_sender.start();
     // Never let an unattended child wait indefinitely for a terminal PIN prompt.

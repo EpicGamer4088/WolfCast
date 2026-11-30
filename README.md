@@ -1,16 +1,19 @@
 # WolfCast
 
-WolfCast ist eine kleine Omarchy-App, die den Linux-Bildschirm über AirPlay an
-einen WolfVision Cynap sendet. Die Windows-EXE `vSolutionCast.exe` verwendet laut
+WolfCast ist eine kleine Omarchy-App, die den Linux-Bildschirm über Chromecast
+an einen WolfVision Cynap sendet. Die Windows-EXE `vSolutionCast.exe` verwendet laut
 WolfVision ein eigenes, nicht dokumentiertes Übertragungsprotokoll. WolfCast
-verwendet deshalb **AirPlay**, das Cynap ebenfalls unterstützt. Funktionen wie
+verwendet deshalb **Chromecast**. AirPlay ist als alternative Option vorhanden;
+der Cynap Pure Mini lehnte bei einem konkreten Test jedoch dessen Kopplung ab.
+Funktionen wie
 Windows-Treiber, virtueller Zweitmonitor, Touchback und proprietäre
 vSolution-Cast-Steuerbefehle sind hier nicht implementiert.
 
-Die App wurde ohne erreichbaren Cynap gebaut und gestartet. Die tatsächliche
-Kompatibilität mit deinem Cynap-Modell und dessen Konfiguration muss vor Ort
-geprüft werden. AirPlay muss auf der betreffenden Cynap-Netzwerkschnittstelle
-aktiv sein. Rechner und Cynap müssen über LAN oder WLAN erreichbar sein.
+Der Cynap Pure Mini `A004IP2HDMI` wurde über TCP erreicht und seine Chromecast-
+Geräteidentität mit Googles Cast-Zertifikatskette erfolgreich geprüft. Die
+tatsächliche Bildübertragung muss vor Ort mit sichtbarem Bildschirm geprüft werden.
+Chromecast muss auf der betreffenden Cynap-Netzwerkschnittstelle aktiv sein.
+Rechner und Cynap müssen über LAN oder WLAN erreichbar sein.
 
 ## Installation
 
@@ -20,7 +23,7 @@ Im Projektordner:
 ./bin/install-user
 ```
 
-Damit sind App und der geprüfte `doubletake`-Sender im Benutzerkonto installiert.
+Damit sind App und die Übertragungssender im Benutzerkonto installiert.
 Für Omarchy startet man **WolfCast** danach über `Super + Space`. Der Sender
 benötigt GStreamer-Plugins und PipeWire. Falls die unten genannten Checks
 fehlschlagen, fehlen Systempakete; installiere sie einmalig mit:
@@ -28,7 +31,8 @@ fehlschlagen, fehlen Systempakete; installiere sie einmalig mit:
 ```sh
 sudo pacman -S --needed gstreamer gst-plugins-base gst-plugins-good \
   gst-plugins-bad gst-plugins-ugly gst-libav gst-plugin-pipewire \
-  xdg-desktop-portal xdg-desktop-portal-hyprland avahi
+  xdg-desktop-portal xdg-desktop-portal-hyprland avahi \
+  protobuf openssl opus ffmpeg pipewire libpulse
 ```
 
 Alternative als Arch-Paket: `./bin/install`. Das Paket enthält App und
@@ -37,16 +41,16 @@ Paketinstallation.
 
 ## Benutzung
 
-1. Mit dem Netzwerk des Cynap verbinden.
+1. Mit dem Netzwerk des Cynap verbinden und **Chromecast** auswählen.
 2. **Geräte suchen** drücken oder die IP-Adresse vom Cynap-Bildschirm eingeben.
-3. Wenn der Cynap für **AirPlay** eine PIN verlangt, die aktuelle PIN vom
-   Bildschirm eingeben. Bei der nächsten Sitzung die neue PIN eingeben.
-4. **Bildschirm übertragen** drücken und die Wayland-Bildschirmfreigabe
+3. **Bildschirm übertragen** drücken und die Wayland-Bildschirmfreigabe
    bestätigen. Mit **Übertragung stoppen** beenden.
 
 Die PIN von Windows+K gehört zum Miracast-Verbindungsweg. Je nach Cynap-
-Konfiguration kann AirPlay eine eigene PIN verlangen. Eine Miracast-PIN allein
-garantiert daher keinen AirPlay-Zugang.
+Konfiguration kann AirPlay eine eigene PIN verlangen. [WolfVision weist darauf
+hin, dass Chromecast am Pure Mini keine PIN unterstützt](https://info.wolfvision.com/quickstart/cynap-pure-mini/).
+Wenn die Schule eine PIN für jeden Verbindungsweg verlangt, muss AirPlay oder
+ein anderer PIN-fähiger Weg funktionieren; Chromecast erfüllt diese Vorgabe nicht.
 
 | Taste | Aktion |
 | --- | --- |
@@ -71,6 +75,13 @@ Gerät kann auf deaktiviertes AirPlay, eine andere PIN, eine Firewall oder ein
 anderes Netzwerk hinweisen.
 
 ## Drittkomponente
+
+`vendor/castmirror/castmirror` wurde aus
+[CastMirror linux-v1.0.4](https://github.com/vindeckyy/CastMirror/releases/tag/linux-v1.0.4)
+gebaut. Der angehängte Patch korrigiert die Cast-Authentifizierung für ältere
+Geräte, die keinen Nonce-Echo-Wert senden. Zertifikatskette und Signatur über
+das TLS-Gerätezertifikat bleiben geprüft. Upstream-Commit und Patch liegen in
+`vendor/castmirror/`. Lizenz: Apache-2.0.
 
 `vendor/doubletake.tar.gz` ist die unveränderte Linux-Version v0.7.0 von
 [omarroth/doubletake](https://github.com/omarroth/doubletake/releases/tag/v0.7.0).

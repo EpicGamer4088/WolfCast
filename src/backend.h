@@ -18,8 +18,8 @@ public:
     bool streaming() const { return m_sender.state() != QProcess::NotRunning; }
     QVariantList devices() const { return m_devices; }
     QString accent() const { return m_accent; }
-    Q_INVOKABLE void scan();
-    Q_INVOKABLE void start(const QString &address, const QString &pin, bool audio);
+    Q_INVOKABLE void scan(bool chromecast);
+    Q_INVOKABLE void start(const QString &address, const QString &pin, bool audio, bool chromecast);
     Q_INVOKABLE void stop();
     static bool validAddress(const QString &address);
     static bool validPin(const QString &pin);
@@ -29,6 +29,7 @@ private:
     QString senderPath() const;
     QProcess m_sender;
     QProcess m_scan;
+    bool m_scanCast = false;
     QVariantList m_devices;
     QString m_status;
     QString m_log;

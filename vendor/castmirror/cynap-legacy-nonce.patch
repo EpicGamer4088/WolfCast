@@ -1,0 +1,29 @@
+diff --git i/core/src/cast_channel.cc w/core/src/cast_channel.cc
+index bc25866..f13cadb 100644
+--- i/core/src/cast_channel.cc
++++ w/core/src/cast_channel.cc
+@@ -578,19 +578,20 @@ void CastChannel::HandleDeviceAuthResponse(const std::string& payload_binary) {
+     const proto::AuthResponse& response = msg.response();
+ 
+     std::vector<uint8_t> nonce_response;
++    std::vector<uint8_t> expected_nonce;
+     bool already_done = false;
+     {
+       std::lock_guard<std::mutex> lock(auth_mutex_);
+-      nonce_response = auth_nonce_;
++      expected_nonce = auth_nonce_;
+       already_done = auth_done_;
+     }
+-    if (already_done || nonce_response.empty()) {
++    if (already_done) {
+       result.error_message = "Unexpected device auth response (no pending challenge)";
+     } else if (response.has_sender_nonce()) {
+       const std::string& echoed = response.sender_nonce();
+-      if (echoed.size() != nonce_response.size()) {
++      if (echoed.size() != expected_nonce.size()) {
+         result.error_message = "Device auth response nonce length mismatch";
+-      } else if (CRYPTO_memcmp(echoed.data(), nonce_response.data(), nonce_response.size()) != 0) {
++      } else if (CRYPTO_memcmp(echoed.data(), expected_nonce.data(), expected_nonce.size()) != 0) {
+         result.error_message = "Device auth response nonce mismatch";
+       } else {
+         nonce_response.assign(echoed.begin(), echoed.end());

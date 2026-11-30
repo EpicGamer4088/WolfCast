@@ -33,7 +33,7 @@ private slots:
         qputenv("WOLFCAST_TEST_RESULT", result.toUtf8());
         {
             Backend backend;
-            backend.start("192.0.2.10", "1234", false);
+            backend.start("192.0.2.10", "1234", false, false);
             QTRY_VERIFY(QFile::exists(result));
         }
         qunsetenv("WOLFCAST_TEST_SENDER");
@@ -43,6 +43,31 @@ private slots:
         const QByteArray args = output.readAll();
         QVERIFY(args.contains("-target\n192.0.2.10\n"));
         QVERIFY(!args.contains("-pair"));
+    }
+    void castUsesVerifiedProtocolAndAddress() {
+        QTemporaryDir dir;
+        const QString sender = dir.filePath("sender");
+        const QString result = dir.filePath("arguments");
+        QFile script(sender);
+        QVERIFY(script.open(QIODevice::WriteOnly));
+        script.write("#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$WOLFCAST_TEST_RESULT\"\n");
+        script.close();
+        QVERIFY(QFile::setPermissions(sender, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        qputenv("WOLFCAST_TEST_CAST_SENDER", sender.toUtf8());
+        qputenv("WOLFCAST_TEST_RESULT", result.toUtf8());
+        {
+            Backend backend;
+            backend.start("192.0.2.20", "", false, true);
+            QTRY_VERIFY(QFile::exists(result));
+        }
+        qunsetenv("WOLFCAST_TEST_CAST_SENDER");
+        qunsetenv("WOLFCAST_TEST_RESULT");
+        QFile output(result);
+        QVERIFY(output.open(QIODevice::ReadOnly));
+        const QByteArray args = output.readAll();
+        QVERIFY(args.contains("--device\n192.0.2.20\n"));
+        QVERIFY(args.contains("--no-audio"));
+        QVERIFY(!args.contains("--no-verify"));
     }
 };
 QTEST_MAIN(WolfCastTests)

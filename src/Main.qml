@@ -15,7 +15,7 @@ ApplicationWindow {
 
     Shortcut { sequence: "?"; context: Qt.ApplicationShortcut; onActivated: helpVisible = !helpVisible }
     Shortcut { sequence: "Q"; context: Qt.ApplicationShortcut; onActivated: Qt.quit() }
-    Shortcut { sequence: "Space"; context: Qt.ApplicationShortcut; onActivated: backend.streaming ? backend.stop() : backend.start(address.text, pin.text, audio.checked) }
+    Shortcut { sequence: "Space"; context: Qt.ApplicationShortcut; onActivated: backend.streaming ? backend.stop() : backend.start(address.text, pin.text, audio.checked, mode.currentIndex === 0) }
 
     ScrollView {
         anchors.fill: parent
@@ -27,14 +27,28 @@ ApplicationWindow {
             Label { text: qsTr("WolfCast"); font.pixelSize: 30; font.bold: true; color: backend.accent }
             Label {
                 Layout.fillWidth: true
-                text: qsTr("Bildschirm per AirPlay an einen WolfVision Cynap senden")
+                text: qsTr("Bildschirm an einen WolfVision Cynap senden")
                 wrapMode: Text.WordWrap
                 color: "#b6bac3"
             }
             Rectangle { Layout.fillWidth: true; height: 1; color: "#34363d" }
+            ComboBox {
+                id: mode
+                Layout.fillWidth: true
+                model: [qsTr("Chromecast (Cynap Pure Mini)"), qsTr("AirPlay (alternativ)")]
+                onCurrentIndexChanged: { backend.stop(); if (pin) pin.clear() }
+            }
+            Label {
+                Layout.fillWidth: true
+                text: mode.currentIndex === 0
+                      ? qsTr("Chromecast benötigt am Cynap keine PIN. Wähle anschließend den Bildschirm im Freigabedialog.")
+                      : qsTr("AirPlay verlangt je nach Cynap-Einstellung eine aktuelle PIN. Dieser Weg kann am Pure Mini scheitern.")
+                wrapMode: Text.WordWrap
+                color: "#b6bac3"
+            }
             RowLayout {
                 Layout.fillWidth: true
-                Button { text: qsTr("Geräte suchen"); onClicked: backend.scan() }
+                Button { text: qsTr("Geräte suchen"); onClicked: backend.scan(mode.currentIndex === 0) }
                 Label { Layout.fillWidth: true; text: qsTr("Oder die IP vom Cynap-Bildschirm eingeben"); wrapMode: Text.WordWrap; color: "#a5aab4" }
             }
             Repeater {
@@ -55,6 +69,7 @@ ApplicationWindow {
             TextField {
                 id: pin
                 Layout.fillWidth: true
+                visible: mode.currentIndex === 1
                 placeholderText: qsTr("Aktuelle PIN vom Bildschirm (falls AirPlay eine verlangt)")
                 inputMethodHints: Qt.ImhDigitsOnly | Qt.ImhSensitiveData
                 maximumLength: 8
@@ -62,7 +77,7 @@ ApplicationWindow {
             CheckBox { id: audio; text: qsTr("Systemton übertragen"); checked: false }
             Label {
                 Layout.fillWidth: true
-                text: qsTr("Beim Start die Bildschirmfreigabe von Hyprland/PipeWire bestätigen. Eine neue PIN bei jeder Sitzung erneut eingeben.")
+                text: qsTr("Beim Start die Bildschirmfreigabe von Hyprland/PipeWire bestätigen.")
                 wrapMode: Text.WordWrap
                 color: "#a5aab4"
             }
@@ -70,7 +85,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 highlighted: true
                 text: backend.streaming ? qsTr("Übertragung stoppen") : qsTr("Bildschirm übertragen")
-                onClicked: backend.streaming ? backend.stop() : backend.start(address.text, pin.text, audio.checked)
+                onClicked: backend.streaming ? backend.stop() : backend.start(address.text, pin.text, audio.checked, mode.currentIndex === 0)
             }
             Label { Layout.fillWidth: true; text: backend.status; wrapMode: Text.WordWrap }
             Button { text: qsTr("Diagnose anzeigen"); onClicked: diagnostics.visible = !diagnostics.visible }
