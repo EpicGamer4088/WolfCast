@@ -9,7 +9,9 @@
 #include <QJsonObject>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QNetworkInterface>
 #include <QRegularExpression>
+#include <QSettings>
 #include <QStandardPaths>
 #include <QTimer>
 
@@ -111,9 +113,13 @@ void Backend::appendLog(const QString &value) {
     const QString clean = QString(value).remove(ansi);
     m_log += clean;
     if (m_log.size() > 16000) m_log = m_log.right(16000);
-    if (clean.contains("screen capture started", Qt::CaseInsensitive) || clean.contains("Streaming. Press"))
+    if (clean.contains("screen capture started", Qt::CaseInsensitive) || clean.contains("Streaming. Press")) {
         m_status = m_audioSilent ? tr("Übertragung läuft. Lokale Standardausgabe ist stumm oder auf 0 %; kein Ton.")
                                  : tr("Übertragung läuft.");
+        QHostAddress target(m_targetAddress);
+        if (target.protocol() == QAbstractSocket::IPv4Protocol)
+            QSettings("WolfCast", "WolfCast").setValue("lastReceiverIp", target.toString());
+    }
     emit changed();
 }
 
@@ -132,13 +138,34 @@ void Backend::scan(bool chromecast, const QString &addressHint) {
     m_unicastStarted = false;
     m_devices.clear();
     QHostAddress hint(addressHint.trimmed());
-    const QString source = hint.protocol() == QAbstractSocket::IPv4Protocol
-        ? hint.toString() : QStringLiteral("192.168.39.248");
-    m_scanPrefix = source.left(source.lastIndexOf('.') + 1);
+    if (hint.protocol() != QAbstractSocket::IPv4Protocol)
+        hint = QHostAddress(QSettings("WolfCast", "WolfCast").value("lastReceiverIp").toString());
+    if (hint.protocol() != QAbstractSocket::IPv4Protocol) {
+        QFile castConfig(QDir::homePath() + "/.config/castmirror/config.json");
+        if (castConfig.open(QIODevice::ReadOnly))
+            hint = QHostAddress(QJsonDocument::fromJson(castConfig.readAll()).object()
+                                    .value("last_device_ip").toString());
+    }
+    if (hint.protocol() != QAbstractSocket::IPv4Protocol) {
+        for (const QNetworkInterface &iface : QNetworkInterface::allInterfaces()) {
+            if (!(iface.flags() & QNetworkInterface::IsUp) || (iface.flags() & QNetworkInterface::IsLoopBack)) continue;
+            for (const QNetworkAddressEntry &entry : iface.addressEntries()) {
+                const QHostAddress ip = entry.ip();
+                if (ip.protocol() == QAbstractSocket::IPv4Protocol && !ip.toString().startsWith("169.254.")) {
+                    hint = ip;
+                    break;
+                }
+            }
+            if (hint.protocol() == QAbstractSocket::IPv4Protocol) break;
+        }
+    }
+    m_scanPriorityHost = hint.protocol() == QAbstractSocket::IPv4Protocol ? hint.toString() : QString();
+    m_scanPrefix = m_scanPriorityHost.left(m_scanPriorityHost.lastIndexOf('.') + 1);
     m_scanHosts.clear();
     m_activeProbes = 0;
     const QString avahi = QStandardPaths::findExecutable("avahi-browse");
-    m_status = tr("Suche nach Geräten im Netz %1xxx …").arg(m_scanPrefix);
+    m_status = m_scanPrefix.isEmpty() ? tr("Suche nach Geräten per mDNS …")
+                                      : tr("Suche nach Geräten im Netz %1xxx …").arg(m_scanPrefix);
     emit changed();
     if (avahi.isEmpty()) { startUnicastScan(); return; }
     m_scan.start(avahi, {"-ptr", chromecast ? "_googlecast._tcp" : "_airplay._tcp"});
@@ -147,12 +174,19 @@ void Backend::scan(bool chromecast, const QString &addressHint) {
 void Backend::startUnicastScan() {
     if (m_unicastStarted) return;
     m_unicastStarted = true;
-    // The school's Cynaps are on a routed subnet. mDNS multicast does not
-    // cross that route, so probe the bounded /24 with the Cast setup API.
-    const QString first = m_scanPrefix + QStringLiteral("248");
-    m_scanHosts.append(first);
+    // mDNS does not cross routers. Probe only the /24 of the supplied, saved,
+    // or local IPv4 address, keeping the receiver address first when known.
+    if (m_scanPrefix.isEmpty()) {
+        m_scanInProgress = false;
+        m_status = m_devices.isEmpty() ? tr("Kein Gerät gefunden. IP-Adresse einmalig eingeben.")
+                                       : tr("%1 Gerät(e) gefunden.").arg(m_devices.size());
+        emit changed();
+        return;
+    }
+    if (!m_scanPriorityHost.isEmpty()) m_scanHosts.append(m_scanPriorityHost);
     for (int host = 1; host <= 254; ++host) {
-        if (host != 248) m_scanHosts.append(m_scanPrefix + QString::number(host));
+        const QString ip = m_scanPrefix + QString::number(host);
+        if (ip != m_scanPriorityHost) m_scanHosts.append(ip);
     }
     pumpUnicastScan();
 }
@@ -194,6 +228,7 @@ void Backend::start(const QString &address, const QString &pin, bool audio, bool
     const QString sender = chromecast ? castSenderPath() : senderPath();
     if (sender.isEmpty()) { m_status = tr("Übertragungssender fehlt. Bitte Installationsanleitung lesen."); emit changed(); return; }
     m_log.clear();
+    m_targetAddress = target;
     m_audioSilent = false;
     if (audio) {
         const QString pactl = QStandardPaths::findExecutable("pactl");

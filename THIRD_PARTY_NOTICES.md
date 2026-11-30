@@ -9,6 +9,7 @@ Die PolyForm Noncommercial License 1.0.0 gilt ausschließlich für eigene WolfCa
 - Programm: `vendor/castmirror/castmirror`
 - Lizenz und Hinweise: `vendor/castmirror/LICENSE`, `vendor/castmirror/NOTICE`
 - Änderungen: `vendor/castmirror/cynap-compat.patch` (Cast-Authentifizierung für ältere Empfänger und Wayland/PipeWire-Portalaufnahme). Eigene Änderungen an CastMirror werden unter Apache-2.0 bereitgestellt; bestehende Rechte Dritter bleiben unberührt.
+- Vollständiger modifizierter Quellstand und Bauhinweise: `vendor/sources/castmirror-1.0.4-wolfcast-source.tar.gz` und `vendor/sources/README.md` ([öffentlich abrufbar](https://github.com/EpicGamer4088/WolfCast/tree/master/vendor/sources)).
 
 ## Doubletake
 
@@ -18,9 +19,10 @@ Die PolyForm Noncommercial License 1.0.0 gilt ausschließlich für eigene WolfCa
 - Lizenz laut Projektdokumentation: LGPL-3.0-or-later, mit GPL-Lizenztext und ggf. separat lizenzierten Bestandteilen. Die ursprünglichen Dateihinweise sind maßgeblich.
 - Lizenztexte: `vendor/extracted/usr/share/licenses/doubletake/LICENSE` und `COPYING.GPL` im selben Verzeichnis.
 - Änderung: `vendor/doubletake-cynap-pairing.patch` (alternatives Binärformat bei älterem AirPlay-Kopplungsweg). Eigene Änderungen an Doubletake werden unter den jeweiligen ursprünglichen Lizenzbedingungen bereitgestellt.
+- Vollständiger modifizierter Quellstand und Bauhinweise: `vendor/sources/doubletake-0.7.0-wolfcast-source.tar.gz` und `vendor/sources/README.md` ([öffentlich abrufbar](https://github.com/EpicGamer4088/WolfCast/tree/master/vendor/sources)).
 - Die Sender werden als eigenständige ausführbare Programme über Kommandozeilenargumente gestartet. Die Lizenzbedingungen für Doubletake gewähren unabhängig von WolfCast die dort festgelegten Nutzungsrechte, auch kommerzielle Rechte.
 
-Für die Weitergabe der modifizierten Binärdatei muss der vollständige zugehörige Quellcode einschließlich erforderlicher Build- und Installationsskripte gemäß den anwendbaren GNU-Lizenzbedingungen verfügbar gemacht werden. Der Upstream-Link und der Patch sind Hinweise auf die Herkunft und ersetzen allein nicht den Nachweis vollständiger Bereitstellung.
+Für die Weitergabe der modifizierten Binärdatei muss der vollständige zugehörige Quellcode einschließlich erforderlicher Build- und Installationsskripte gemäß den anwendbaren GNU-Lizenzbedingungen verfügbar sein. Die entsprechenden Quellarchive und Bauhinweise liegen im selben Repository unter `vendor/sources/`.
 
 ## Qt und Systemabhängigkeiten
 

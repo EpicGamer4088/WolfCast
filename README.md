@@ -10,7 +10,7 @@ der Cynap Pure Mini lehnte bei einem konkreten Test jedoch dessen Kopplung ab.
 Funktionen wie Windows-Treiber, virtueller Zweitmonitor, Touchback und proprietäre
 vSolution-Cast-Steuerbefehle sind hier nicht implementiert.
 
-Der Cynap Pure Mini `A004IP2HDMI` wurde über TCP erreicht und seine Chromecast-
+Ein Cynap Pure Mini wurde über TCP erreicht und seine Chromecast-
 Geräteidentität mit Googles Cast-Zertifikatskette erfolgreich geprüft. Die
 lokale Wayland-Aufnahme lieferte nach der Portal-Korrektur Videobilder. Die
 tatsächliche Bildübertragung muss vor Ort mit sichtbarem Bildschirm geprüft werden.
@@ -77,8 +77,10 @@ doubletake-wolfcast -version
 ```
 
 Die Gerätesuche nutzt zuerst mDNS und fragt danach das begrenzte /24-Netz der
-eingegebenen IP direkt ab. Ohne IP beginnt sie im Schulnetz `192.168.39.*`.
-Das ist nötig, weil mDNS die Route vom Schul-WLAN zum Cynap-Netz nicht überquert.
+eingegebenen oder zuletzt verwendeten IP direkt ab. Ohne bekannte Empfänger-IP
+verwendet sie das lokale Netz. Bei einem Empfänger hinter einem Router muss
+dessen IP beim ersten Mal manuell eingegeben werden; danach ist sein Netz für
+die Suche gespeichert.
 Die Namen stammen aus der Cast-Geräteinformation (`/setup/eureka_info`).
 Bei einem fehlenden GStreamer-Encoder die Paketinstallation oben ausführen.
 Ein erreichbares, aber nicht verbundenes Gerät kann auf deaktiviertes AirPlay,
@@ -111,6 +113,8 @@ einem leeren HTTP-500-Fehler auch das ursprüngliche Binärformat. Ob der Cynap
 dieses akzeptiert, ist noch nicht am Gerät bestätigt. Upstream-Commit steht in
 `vendor/doubletake-upstream-commit.txt`. Doubletake ist LGPL-3.0-or-later mit
 beigefügten GPL-Lizenzteilen; siehe `vendor/extracted/usr/share/licenses/doubletake/`.
+Die vollständigen modifizierten Quellstände und Bauhinweise für beide Sender
+liegen unter [vendor/sources](vendor/sources/README.md).
 
 WolfVision-Dokumente: [Protokoll und PIN](https://wolfvision.com/media/986/download/security-white-paper-cynap-systems.pdf?v=8),
 [Chromecast unter Linux und AirPlay am Cynap](https://wolfvision.com/wolf/Cynap-Core-PRO_Quick-Start-Guide.pdf).

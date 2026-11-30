@@ -39,6 +39,8 @@ private:
     bool m_unicastStarted = false;
     bool m_audioSilent = false;
     QString m_scanPrefix;
+    QString m_scanPriorityHost;
+    QString m_targetAddress;
     QStringList m_scanHosts;
     int m_activeProbes = 0;
     QVariantList m_devices;

@@ -1,6 +1,6 @@
 pkgname=wolfcast
 pkgver=0.4.0
-pkgrel=2
+pkgrel=3
 pkgdesc='Chromecast and AirPlay screen sharing to WolfVision Cynap on Omarchy'
 arch=('x86_64')
 license=('PolyForm-Noncommercial-1.0.0' 'LGPL-3.0-or-later' 'Apache-2.0')
