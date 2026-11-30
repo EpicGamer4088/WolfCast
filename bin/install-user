@@ -7,4 +7,12 @@ install -Dm755 "$ROOT/vendor/extracted/usr/bin/doubletake" "$HOME/.local/bin/dou
 install -Dm755 "$ROOT/vendor/castmirror/castmirror" "$HOME/.local/bin/castmirror-wolfcast"
 install -Dm644 "$ROOT/pkgbuild/wolfcast.desktop" "$HOME/.local/share/applications/wolfcast.desktop"
 install -Dm644 "$ROOT/pkgbuild/wolfcast.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/wolfcast.svg"
+LICENSE_DIR="$HOME/.local/share/licenses/wolfcast"
+install -Dm644 "$ROOT/LICENSE" "$LICENSE_DIR/LICENSE"
+install -Dm644 "$ROOT/NOTICE" "$LICENSE_DIR/NOTICE"
+install -Dm644 "$ROOT/THIRD_PARTY_NOTICES.md" "$LICENSE_DIR/THIRD_PARTY_NOTICES.md"
+install -Dm644 "$ROOT/vendor/extracted/usr/share/licenses/doubletake/LICENSE" "$LICENSE_DIR/DOUBLETAKE-LICENSE"
+install -Dm644 "$ROOT/vendor/extracted/usr/share/licenses/doubletake/COPYING.GPL" "$LICENSE_DIR/DOUBLETAKE-COPYING.GPL"
+install -Dm644 "$ROOT/vendor/castmirror/LICENSE" "$LICENSE_DIR/CASTMIRROR-LICENSE"
+install -Dm644 "$ROOT/vendor/castmirror/NOTICE" "$LICENSE_DIR/CASTMIRROR-NOTICE"
 echo 'WolfCast installed in ~/.local. Open it from the Omarchy launcher.'

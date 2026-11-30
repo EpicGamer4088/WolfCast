@@ -1,26 +1,26 @@
 pkgname=wolfcast
 pkgver=0.4.0
-pkgrel=1
+pkgrel=2
 pkgdesc='Chromecast and AirPlay screen sharing to WolfVision Cynap on Omarchy'
 arch=('x86_64')
-license=('MIT' 'LGPL-3.0-or-later' 'Apache-2.0')
+license=('PolyForm-Noncommercial-1.0.0' 'LGPL-3.0-or-later' 'Apache-2.0')
 depends=('qt6-base' 'qt6-declarative' 'qt6-wayland' 'gstreamer' 'gst-plugins-base' 'gst-plugins-good' 'gst-plugins-bad' 'gst-plugins-ugly' 'gst-plugin-pipewire' 'avahi' 'xdg-desktop-portal' 'xdg-desktop-portal-hyprland' 'protobuf' 'openssl' 'opus' 'ffmpeg' 'pipewire' 'libpulse')
 makedepends=('gcc' 'make')
 options=('!debug')
 source=()
 sha256sums=()
-
 build() {
   cd "$startdir/.."
   ./bin/build
 }
-
 package() {
   cd "$startdir/.."
   install -Dm755 build/wolfcast "$pkgdir/usr/bin/wolfcast"
   install -Dm755 vendor/extracted/usr/bin/doubletake "$pkgdir/usr/bin/doubletake-wolfcast"
   install -Dm755 vendor/castmirror/castmirror "$pkgdir/usr/bin/castmirror-wolfcast"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/wolfcast/LICENSE"
+  install -Dm644 NOTICE "$pkgdir/usr/share/licenses/wolfcast/NOTICE"
+  install -Dm644 THIRD_PARTY_NOTICES.md "$pkgdir/usr/share/licenses/wolfcast/THIRD_PARTY_NOTICES.md"
   install -Dm644 vendor/extracted/usr/share/licenses/doubletake/LICENSE "$pkgdir/usr/share/licenses/wolfcast/DOUBLETAKE-LICENSE"
   install -Dm644 vendor/extracted/usr/share/licenses/doubletake/COPYING.GPL "$pkgdir/usr/share/licenses/wolfcast/DOUBLETAKE-COPYING.GPL"
   install -Dm644 vendor/castmirror/LICENSE "$pkgdir/usr/share/licenses/wolfcast/CASTMIRROR-LICENSE"
