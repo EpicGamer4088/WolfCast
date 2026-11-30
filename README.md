@@ -31,14 +31,16 @@ fehlschlagen, fehlen Systempakete; installiere sie einmalig mit:
 
 ```sh
 sudo pacman -S --needed gstreamer gst-plugins-base gst-plugins-good \
-  gst-plugins-bad gst-plugins-ugly gst-libav gst-plugin-pipewire \
+  gst-plugins-bad gst-plugins-ugly gst-plugin-pipewire \
   xdg-desktop-portal xdg-desktop-portal-hyprland avahi \
   protobuf openssl opus ffmpeg pipewire libpulse
 ```
 
-Alternative als Arch-Paket: `./bin/install`. Das Paket enthält App und
-doubletake und zieht die Laufzeitpakete nach. Es erfordert sudo für die
-Paketinstallation.
+Alternative als Arch-Paket: `./bin/install`. Das Paket enthält App und beide
+Sender und zieht die Laufzeitpakete nach. Es erfordert sudo für die
+Paketinstallation. Das fertige Paket in `release/` lässt sich auf einem
+anderen aktuellen Omarchy/Arch-System mit `sudo pacman -U ./wolfcast-*.pkg.tar.zst`
+installieren; auf älteren Systemständen können Bibliotheksversionen abweichen.
 
 ## Benutzung
 
@@ -70,7 +72,7 @@ In der App **Diagnose anzeigen** öffnen. Für die lokale Prüfung:
 ```sh
 gst-inspect-1.0 pipewiresrc
 gst-inspect-1.0 nvh264enc  # NVIDIA, sonst z. B. x264enc
-~/.local/bin/doubletake -version
+doubletake-wolfcast -version
 ```
 
 Die Gerätesuche nutzt `avahi-browse`; in Netzwerken ohne mDNS funktioniert
@@ -93,7 +95,7 @@ TLS-Gerätezertifikat bleiben geprüft. Upstream-Commit und Patch liegen in
 `vendor/doubletake.tar.gz` ist die unveränderte Linux-Version v0.7.0 von
 [omarroth/doubletake](https://github.com/omarroth/doubletake/releases/tag/v0.7.0).
 SHA-256: `c637d16828455a211469114de3aebc0c32d0740038f765348f8123102d4d49bc`.
-Der installierte Sender `vendor/extracted/usr/bin/doubletake` wurde aus dem
+Der installierte Sender `doubletake-wolfcast` wurde aus dem
 Quellcode mit `vendor/doubletake-cynap-pairing.patch` neu gebaut. Der Patch
 probiert bei einem vom Empfänger beworbenen älteren AirPlay-Kopplungsweg nach
 einem leeren HTTP-500-Fehler auch das ursprüngliche Binärformat. Ob der Cynap

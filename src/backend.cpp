@@ -77,8 +77,10 @@ QString Backend::senderPath() const {
     if (!testSender.isEmpty()) return testSender;
     const QString local = QCoreApplication::applicationDirPath() + "/../vendor/extracted/usr/bin/doubletake";
     if (QFileInfo::exists(local)) return QFileInfo(local).canonicalFilePath();
-    const QString adjacent = QCoreApplication::applicationDirPath() + "/doubletake";
+    const QString adjacent = QCoreApplication::applicationDirPath() + "/doubletake-wolfcast";
     if (QFileInfo::exists(adjacent)) return adjacent;
+    const QString packaged = QStandardPaths::findExecutable("doubletake-wolfcast");
+    if (!packaged.isEmpty()) return packaged;
     return QStandardPaths::findExecutable("doubletake");
 }
 

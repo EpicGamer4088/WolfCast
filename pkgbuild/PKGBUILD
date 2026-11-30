@@ -1,11 +1,12 @@
 pkgname=wolfcast
-pkgver=0.2.0
+pkgver=0.3.0
 pkgrel=1
-pkgdesc='AirPlay screen sharing to WolfVision Cynap on Omarchy'
+pkgdesc='Chromecast and AirPlay screen sharing to WolfVision Cynap on Omarchy'
 arch=('x86_64')
 license=('MIT' 'LGPL-3.0-or-later' 'Apache-2.0')
-depends=('qt6-base' 'qt6-declarative' 'qt6-wayland' 'gstreamer' 'gst-plugins-base' 'gst-plugins-good' 'gst-plugins-bad' 'gst-plugins-ugly' 'gst-libav' 'gst-plugin-pipewire' 'avahi' 'xdg-desktop-portal' 'xdg-desktop-portal-hyprland' 'protobuf' 'openssl' 'opus' 'ffmpeg' 'pipewire' 'libpulse')
+depends=('qt6-base' 'qt6-declarative' 'qt6-wayland' 'gstreamer' 'gst-plugins-base' 'gst-plugins-good' 'gst-plugins-bad' 'gst-plugins-ugly' 'gst-plugin-pipewire' 'avahi' 'xdg-desktop-portal' 'xdg-desktop-portal-hyprland' 'protobuf' 'openssl' 'opus' 'ffmpeg' 'pipewire' 'libpulse')
 makedepends=('gcc' 'make')
+options=('!debug')
 source=()
 sha256sums=()
 
@@ -17,7 +18,7 @@ build() {
 package() {
   cd "$startdir/.."
   install -Dm755 build/wolfcast "$pkgdir/usr/bin/wolfcast"
-  install -Dm755 vendor/extracted/usr/bin/doubletake "$pkgdir/usr/bin/doubletake"
+  install -Dm755 vendor/extracted/usr/bin/doubletake "$pkgdir/usr/bin/doubletake-wolfcast"
   install -Dm755 vendor/castmirror/castmirror "$pkgdir/usr/bin/castmirror-wolfcast"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/wolfcast/LICENSE"
   install -Dm644 vendor/extracted/usr/share/licenses/doubletake/LICENSE "$pkgdir/usr/share/licenses/wolfcast/DOUBLETAKE-LICENSE"

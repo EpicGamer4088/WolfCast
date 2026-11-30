@@ -3,7 +3,7 @@ set -eu
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 "$ROOT/bin/build"
 install -Dm755 "$ROOT/build/wolfcast" "$HOME/.local/bin/wolfcast"
-install -Dm755 "$ROOT/vendor/extracted/usr/bin/doubletake" "$HOME/.local/bin/doubletake"
+install -Dm755 "$ROOT/vendor/extracted/usr/bin/doubletake" "$HOME/.local/bin/doubletake-wolfcast"
 install -Dm755 "$ROOT/vendor/castmirror/castmirror" "$HOME/.local/bin/castmirror-wolfcast"
 install -Dm644 "$ROOT/pkgbuild/wolfcast.desktop" "$HOME/.local/share/applications/wolfcast.desktop"
 install -Dm644 "$ROOT/pkgbuild/wolfcast.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/wolfcast.svg"
