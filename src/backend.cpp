@@ -25,7 +25,7 @@ Backend::Backend(QObject *parent) : QObject(parent) {
         appendLog(QString::fromUtf8(m_sender.readAllStandardOutput()));
     });
     connect(&m_sender, &QProcess::started, this, [this] {
-        m_status = tr("Verbindung wird aufgebaut … Bildschirmfreigabe im Portal bestätigen.");
+        m_status = tr("Verbindung wird aufgebaut … lokalen Bildschirm auswählen, falls ein Dialog erscheint.");
         emit changed();
     });
     connect(&m_sender, &QProcess::errorOccurred, this, [this](QProcess::ProcessError) {
@@ -51,7 +51,7 @@ Backend::Backend(QObject *parent) : QObject(parent) {
                 if (item.toMap().value("address").toString() == ip) found = true;
             if (!found) m_devices.append(QVariantMap{{"name", parts[3]}, {"address", ip}});
         }
-        m_status = m_devices.isEmpty() ? tr("Kein AirPlay-Gerät gefunden. IP-Adresse manuell eingeben.")
+        m_status = m_devices.isEmpty() ? tr("Kein Gerät gefunden. IP-Adresse manuell eingeben.")
                                        : tr("%1 Gerät(e) gefunden.").arg(m_devices.size());
         emit changed();
     });

@@ -1,0 +1,61 @@
+diff --git i/internal/airplay/pairing.go w/internal/airplay/pairing.go
+index caaa423..83860d0 100644
+--- i/internal/airplay/pairing.go
++++ w/internal/airplay/pairing.go
+@@ -248,7 +248,7 @@ func (c *AirPlayClient) performTransientSetupAndVerify(ctx context.Context) erro
+ 		// wire format from their response instead of inferring it from features.
+ 		c.pairType = pairingTypeLegacy
+ 		if err := c.performHAPTransientSetupAndVerify(ctx); err != nil {
+-			if !isUnsupportedHAPPairSetup(err) {
++			if !isUnsupportedHAPPairSetup(err) && !isLegacyEmptyInternalError(err) {
+ 				return err
+ 			}
+ 			dbg("[PAIR] legacy HAP pair-setup is unsupported (%v); trying raw binary pairing", err)
+@@ -289,6 +289,17 @@ func (c *AirPlayClient) performTransientSetupAndVerify(ctx context.Context) erro
+ 	return nil
+ }
+ 
++// Some third-party AirPlay receivers advertise original HKP pairing but
++// answer an unsupported HAP M1 request with an empty HTTP 500. Probe the
++// original raw format only in that narrow case. An actual authentication
++// response or a server error with a body remains a hard failure.
++func isLegacyEmptyInternalError(err error) bool {
++	var m1Err *pairSetupM1Error
++	var statusErr *HTTPStatusError
++	return errors.As(err, &m1Err) && errors.As(err, &statusErr) &&
++		statusErr.StatusCode == 500 && len(statusErr.Body) == 0
++}
++
+ func (c *AirPlayClient) performHAPTransientSetupAndVerify(ctx context.Context) error {
+ 	if err := c.pairSetupTransient(ctx); err != nil {
+ 		return fmt.Errorf("pair-setup: %w", err)
+diff --git i/internal/airplay/pairing_negotiation_test.go w/internal/airplay/pairing_negotiation_test.go
+index b74b7e9..d5ead29 100644
+--- i/internal/airplay/pairing_negotiation_test.go
++++ w/internal/airplay/pairing_negotiation_test.go
+@@ -44,6 +44,25 @@ func TestUnsupportedHAPPairSetupRequiresAFormatRejection(t *testing.T) {
+ 	}
+ }
+ 
++func TestLegacyEmptyInternalError(t *testing.T) {
++	for _, test := range []struct {
++		name string
++		err  error
++		want bool
++	}{
++		{"empty M1 HTTP 500", &pairSetupM1Error{err: &HTTPStatusError{StatusCode: 500}}, true},
++		{"nonempty M1 HTTP 500", &pairSetupM1Error{err: &HTTPStatusError{StatusCode: 500, Body: []byte("failed")}}, false},
++		{"later HTTP 500", &HTTPStatusError{StatusCode: 500}, false},
++		{"unauthorized", &pairSetupM1Error{err: &HTTPStatusError{StatusCode: 401}}, false},
++	} {
++		t.Run(test.name, func(t *testing.T) {
++			if got := isLegacyEmptyInternalError(test.err); got != test.want {
++				t.Fatalf("isLegacyEmptyInternalError() = %t, want %t", got, test.want)
++			}
++		})
++	}
++}
++
+ func TestTransientPairingFallsBackFromUnsupportedHAPToRawByProtocol(t *testing.T) {
+ 	for _, identity := range []struct {
+ 		name         string

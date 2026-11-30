@@ -41,8 +41,8 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 text: mode.currentIndex === 0
-                      ? qsTr("Chromecast benötigt am Cynap keine PIN. Wähle anschließend den Bildschirm im Freigabedialog.")
-                      : qsTr("AirPlay verlangt je nach Cynap-Einstellung eine aktuelle PIN. Dieser Weg kann am Pure Mini scheitern.")
+                      ? qsTr("Chromecast benötigt am Cynap keine PIN. Ein lokaler Dialog zur Bildschirmauswahl erscheint nur, wenn die Freigabe noch nicht gespeichert ist.")
+                      : qsTr("AirPlay: aktuelle PIN vom Cynap-Bildschirm eingeben. Der Cynap kann diesen Verbindungsweg trotz angezeigter PIN ablehnen.")
                 wrapMode: Text.WordWrap
                 color: "#b6bac3"
             }
@@ -77,7 +77,7 @@ ApplicationWindow {
             CheckBox { id: audio; text: qsTr("Systemton übertragen"); checked: false }
             Label {
                 Layout.fillWidth: true
-                text: qsTr("Beim Start die Bildschirmfreigabe von Hyprland/PipeWire bestätigen.")
+                text: qsTr("Die Bildschirmauswahl erfolgt auf diesem Linux-Rechner. Am Cynap erscheint dafür kein Portal.")
                 wrapMode: Text.WordWrap
                 color: "#a5aab4"
             }

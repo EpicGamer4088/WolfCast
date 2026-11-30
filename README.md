@@ -11,6 +11,7 @@ vSolution-Cast-Steuerbefehle sind hier nicht implementiert.
 
 Der Cynap Pure Mini `A004IP2HDMI` wurde über TCP erreicht und seine Chromecast-
 Geräteidentität mit Googles Cast-Zertifikatskette erfolgreich geprüft. Die
+lokale Wayland-Aufnahme lieferte nach der Portal-Korrektur Videobilder. Die
 tatsächliche Bildübertragung muss vor Ort mit sichtbarem Bildschirm geprüft werden.
 Chromecast muss auf der betreffenden Cynap-Netzwerkschnittstelle aktiv sein.
 Rechner und Cynap müssen über LAN oder WLAN erreichbar sein.
@@ -43,8 +44,12 @@ Paketinstallation.
 
 1. Mit dem Netzwerk des Cynap verbinden und **Chromecast** auswählen.
 2. **Geräte suchen** drücken oder die IP-Adresse vom Cynap-Bildschirm eingeben.
-3. **Bildschirm übertragen** drücken und die Wayland-Bildschirmfreigabe
-   bestätigen. Mit **Übertragung stoppen** beenden.
+3. **Bildschirm übertragen** drücken und bei Bedarf den Bildschirm im lokalen
+   Wayland-Freigabedialog auswählen. Wenn die Freigabe gespeichert wurde,
+   erscheint kein Dialog. Mit **Übertragung stoppen** beenden.
+
+Der Dialog gehört zum Linux-Rechner, nicht zum Cynap. Der angezeigte Cynap-PIN
+gehört zu anderen Verbindungswegen und wird bei Chromecast nicht abgefragt.
 
 Die PIN von Windows+K gehört zum Miracast-Verbindungsweg. Je nach Cynap-
 Konfiguration kann AirPlay eine eigene PIN verlangen. [WolfVision weist darauf
@@ -78,15 +83,22 @@ anderes Netzwerk hinweisen.
 
 `vendor/castmirror/castmirror` wurde aus
 [CastMirror linux-v1.0.4](https://github.com/vindeckyy/CastMirror/releases/tag/linux-v1.0.4)
-gebaut. Der angehängte Patch korrigiert die Cast-Authentifizierung für ältere
-Geräte, die keinen Nonce-Echo-Wert senden. Zertifikatskette und Signatur über
-das TLS-Gerätezertifikat bleiben geprüft. Upstream-Commit und Patch liegen in
+gebaut. `vendor/castmirror/cynap-compat.patch` korrigiert die
+Cast-Authentifizierung für ältere Geräte, die keinen Nonce-Echo-Wert senden,
+und die Wayland-Bildschirmaufnahme über `OpenPipeWireRemote`. Die Portal-Sitzung
+bleibt während der Aufnahme offen. Zertifikatskette und Signatur über das
+TLS-Gerätezertifikat bleiben geprüft. Upstream-Commit und Patch liegen in
 `vendor/castmirror/`. Lizenz: Apache-2.0.
 
 `vendor/doubletake.tar.gz` ist die unveränderte Linux-Version v0.7.0 von
 [omarroth/doubletake](https://github.com/omarroth/doubletake/releases/tag/v0.7.0).
 SHA-256: `c637d16828455a211469114de3aebc0c32d0740038f765348f8123102d4d49bc`.
-Sie ist LGPL-3.0-or-later mit beigefügten GPL-Lizenzteilen; siehe
+Der installierte Sender `vendor/extracted/usr/bin/doubletake` wurde aus dem
+Quellcode mit `vendor/doubletake-cynap-pairing.patch` neu gebaut. Der Patch
+probiert bei einem vom Empfänger beworbenen älteren AirPlay-Kopplungsweg nach
+einem leeren HTTP-500-Fehler auch das ursprüngliche Binärformat. Ob der Cynap
+dieses akzeptiert, ist noch nicht am Gerät bestätigt. Upstream-Commit steht in
+`vendor/doubletake-upstream-commit.txt`. Doubletake ist LGPL-3.0-or-later mit beigefügten GPL-Lizenzteilen; siehe
 `vendor/extracted/usr/share/licenses/doubletake/`.
 
 WolfVision-Dokumente: [Protokoll und PIN](https://wolfvision.com/media/986/download/security-white-paper-cynap-systems.pdf?v=8),

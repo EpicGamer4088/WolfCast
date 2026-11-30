@@ -1,0 +1,242 @@
+diff --git i/core/src/cast_channel.cc w/core/src/cast_channel.cc
+index bc25866..f13cadb 100644
+--- i/core/src/cast_channel.cc
++++ w/core/src/cast_channel.cc
+@@ -578,19 +578,20 @@ void CastChannel::HandleDeviceAuthResponse(const std::string& payload_binary) {
+     const proto::AuthResponse& response = msg.response();
+ 
+     std::vector<uint8_t> nonce_response;
++    std::vector<uint8_t> expected_nonce;
+     bool already_done = false;
+     {
+       std::lock_guard<std::mutex> lock(auth_mutex_);
+-      nonce_response = auth_nonce_;
++      expected_nonce = auth_nonce_;
+       already_done = auth_done_;
+     }
+-    if (already_done || nonce_response.empty()) {
++    if (already_done) {
+       result.error_message = "Unexpected device auth response (no pending challenge)";
+     } else if (response.has_sender_nonce()) {
+       const std::string& echoed = response.sender_nonce();
+-      if (echoed.size() != nonce_response.size()) {
++      if (echoed.size() != expected_nonce.size()) {
+         result.error_message = "Device auth response nonce length mismatch";
+-      } else if (CRYPTO_memcmp(echoed.data(), nonce_response.data(), nonce_response.size()) != 0) {
++      } else if (CRYPTO_memcmp(echoed.data(), expected_nonce.data(), expected_nonce.size()) != 0) {
+         result.error_message = "Device auth response nonce mismatch";
+       } else {
+         nonce_response.assign(echoed.begin(), echoed.end());
+diff --git i/core/src/cast_session.cc w/core/src/cast_session.cc
+index 5bca4ac..1cdb37a 100644
+--- i/core/src/cast_session.cc
++++ w/core/src/cast_session.cc
+@@ -238,11 +238,11 @@ bool CastSession::Start(const CastDevice& device, int display_id, const SessionO
+     }
+ 
+     std::unique_lock<std::mutex> wlk(probe->mutex);
+-    if (!probe->cv.wait_for(wlk, std::chrono::seconds(60), [&] {
++    if (!probe->cv.wait_for(wlk, std::chrono::seconds(15), [&] {
+           return probe->got_first_frame || stop_requested_.load();
+         })) {
+       wlk.unlock();
+-      FailSession("Screen share permission denied or timed out");
++      FailSession("Screen sharing started but PipeWire produced no video frames");
+       return false;
+     }
+ 
+diff --git i/core/src/display_capture_wayland.cc w/core/src/display_capture_wayland.cc
+index 2fdfee5..b1781e4 100644
+--- i/core/src/display_capture_wayland.cc
++++ w/core/src/display_capture_wayland.cc
+@@ -187,19 +187,20 @@ class PipeWirePortalCapture : public IDisplayCapture {
+     last_emit_now_ = Clock::time_point{};
+ 
+     uint32_t node_id = 0;
+-    if (!RequestPortalSession(&node_id)) {
++    int remote_fd = -1;
++    if (!RequestPortalSession(&node_id, &remote_fd)) {
+       LOG_ERROR << "Failed to acquire PipeWire stream node from xdg-desktop-portal";
+       return false;
+     }
+ 
+     running_ = true;
+     capture_thread_ =
+-        std::thread(&PipeWirePortalCapture::StreamLoop, this, node_id, target_fps_.load());
++        std::thread(&PipeWirePortalCapture::StreamLoop, this, node_id, target_fps_.load(), remote_fd);
+     return true;
+   }
+ 
+   void Stop() override {
+-    if (!running_.exchange(false)) return;
++    running_.store(false);
+     {
+       std::lock_guard<std::mutex> lk(loop_mutex_);
+       if (pw_loop_) {
+@@ -228,6 +229,18 @@ class PipeWirePortalCapture : public IDisplayCapture {
+         pw_loop_ = nullptr;
+       }
+     }
++    if (portal_conn_) {
++      if (!portal_session_path_.empty()) {
++        GVariant* reply = g_dbus_connection_call_sync(
++            portal_conn_, "org.freedesktop.portal.Desktop", portal_session_path_.c_str(),
++            "org.freedesktop.portal.Session", "Close", nullptr, nullptr,
++            G_DBUS_CALL_FLAGS_NONE, 3000, nullptr, nullptr);
++        if (reply) g_variant_unref(reply);
++      }
++      g_object_unref(portal_conn_);
++      portal_conn_ = nullptr;
++      portal_session_path_.clear();
++    }
+   }
+ 
+   bool IsCapturing() const override { return running_.load(); }
+@@ -322,7 +335,7 @@ class PipeWirePortalCapture : public IDisplayCapture {
+     return (types & kPortalSourceWindow) != 0;
+   }
+ 
+-  bool RequestPortalSession(uint32_t* out_node_id) {
++  bool RequestPortalSession(uint32_t* out_node_id, int* out_remote_fd) {
+     GError* err = nullptr;
+     GDBusConnection* conn = g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, &err);
+     if (!conn) {
+@@ -476,15 +489,68 @@ class PipeWirePortalCapture : public IDisplayCapture {
+     }
+ 
+     g_variant_unref(start_results);
+-    g_object_unref(conn);
+-    return *out_node_id != 0;
++    if (*out_node_id == 0) {
++      LOG_ERROR << "ScreenCast.Start returned no usable PipeWire node";
++      g_object_unref(conn);
++      return false;
++    }
++
++    // The portal exposes its selected node on a restricted PipeWire remote.
++    // Connecting to the default PipeWire socket can see a node with this ID
++    // yet never receive frames from it.
++    GUnixFDList* fd_list = nullptr;
++    GVariant* remote_reply = g_dbus_connection_call_with_unix_fd_list_sync(
++        conn,
++        "org.freedesktop.portal.Desktop",
++        "/org/freedesktop/portal/desktop",
++        "org.freedesktop.portal.ScreenCast",
++        "OpenPipeWireRemote",
++        g_variant_new("(o@a{sv})", session_path.c_str(),
++                      g_variant_new_array(G_VARIANT_TYPE("{sv}"), nullptr, 0)),
++        G_VARIANT_TYPE("(h)"),
++        G_DBUS_CALL_FLAGS_NONE,
++        10000,
++        nullptr,
++        &fd_list,
++        nullptr,
++        &err);
++    if (!remote_reply) {
++      LOG_ERROR << "Portal OpenPipeWireRemote failed: " << (err ? err->message : "unknown");
++      if (err) g_error_free(err);
++      if (fd_list) g_object_unref(fd_list);
++      g_object_unref(conn);
++      return false;
++    }
++    gint fd_index = -1;
++    g_variant_get(remote_reply, "(h)", &fd_index);
++    g_variant_unref(remote_reply);
++    if (fd_list) {
++      *out_remote_fd = g_unix_fd_list_get(fd_list, fd_index, &err);
++      g_object_unref(fd_list);
++    }
++    if (*out_remote_fd < 0) {
++      LOG_ERROR << "Portal returned no PipeWire remote fd: " << (err ? err->message : "unknown");
++      if (err) g_error_free(err);
++      g_object_unref(conn);
++      return false;
++    }
++    // Keep the D-Bus connection alive: the portal closes the session (and
++    // destroys its PipeWire node) when the creating client disconnects.
++    portal_conn_ = conn;
++    portal_session_path_ = session_path;
++    LOG_INFO << "Opened PipeWire remote for ScreenCast node " << *out_node_id;
++    return true;
+   }
+ 
+-  void StreamLoop(uint32_t node_id, int target_fps) {
++  void StreamLoop(uint32_t node_id, int target_fps, int remote_fd) {
+     struct RunningGuard {
+       std::atomic<bool>& running;
+       ~RunningGuard() { running.store(false); }
+     } running_guard{running_};
++    struct FdGuard {
++      int& fd;
++      ~FdGuard() { if (fd >= 0) close(fd); }
++    } fd_guard{remote_fd};
+ 
+     static std::once_flag pw_init_once;
+     std::call_once(pw_init_once, [] { pw_init(nullptr, nullptr); });
+@@ -504,7 +570,9 @@ class PipeWirePortalCapture : public IDisplayCapture {
+       return;
+     }
+ 
+-    pw_core_ = pw_context_connect(pw_context_, nullptr, 0);
++    pw_core_ = pw_context_connect_fd(pw_context_, remote_fd, nullptr, 0);
++    // PipeWire owns the fd after this call, including the failure path.
++    remote_fd = -1;
+     if (!pw_core_) {
+       LOG_ERROR << "Failed to connect to PipeWire core";
+       return;
+@@ -513,6 +581,12 @@ class PipeWirePortalCapture : public IDisplayCapture {
+     static const struct pw_stream_events stream_events = []() {
+       struct pw_stream_events ev{};
+       ev.version = PW_VERSION_STREAM_EVENTS;
++      ev.state_changed = [](void*, enum pw_stream_state old_state,
++                            enum pw_stream_state new_state, const char* error) {
++        LOG_INFO << "PipeWire stream state: " << pw_stream_state_as_string(old_state)
++                 << " -> " << pw_stream_state_as_string(new_state)
++                 << (error ? std::string(" (") + error + ")" : "");
++      };
+       ev.param_changed = [](void* data, uint32_t id, const struct spa_pod* param) {
+         auto* self = static_cast<PipeWirePortalCapture*>(data);
+         if (id != SPA_PARAM_Format || !param) return;
+@@ -862,22 +936,10 @@ class PipeWirePortalCapture : public IDisplayCapture {
+     uint8_t buffer[1024];
+     struct spa_pod_builder b = SPA_POD_BUILDER_INIT(buffer, sizeof(buffer));
+ 
+-    const struct spa_pod* params[2];
+-    // Phase 1.2: prefer DMA-BUF NV12 for zero-copy (0 extra GPU copies), fallback to BGRx shm
+-    struct spa_video_info_raw info_nv12{};
+-    info_nv12.format = SPA_VIDEO_FORMAT_NV12;
+-    info_nv12.framerate.num = target_fps > 0 ? target_fps : 60;
+-    info_nv12.framerate.denom = 1;
+-    info_nv12.size.width = 0;  // let compositor choose
+-    info_nv12.size.height = 0;
+-
++    const struct spa_pod* params[1];
+     struct spa_video_info_raw info_bgrx{};
+     info_bgrx.format = SPA_VIDEO_FORMAT_BGRx;
+-    info_bgrx.framerate.num = target_fps > 0 ? target_fps : 60;
+-    info_bgrx.framerate.denom = 1;
+-
+-    params[0] = spa_format_video_raw_build(&b, SPA_PARAM_EnumFormat, &info_nv12);
+-    params[1] = spa_format_video_raw_build(&b, SPA_PARAM_EnumFormat, &info_bgrx);
++    params[0] = spa_format_video_raw_build(&b, SPA_PARAM_EnumFormat, &info_bgrx);
+ 
+     if (pw_stream_connect(pw_stream_,
+                           PW_DIRECTION_INPUT,
+@@ -886,7 +948,7 @@ class PipeWirePortalCapture : public IDisplayCapture {
+                                                             PW_STREAM_FLAG_MAP_BUFFERS |
+                                                             PW_STREAM_FLAG_RT_PROCESS),
+                           params,
+-                          2) < 0) {
++                          1) < 0) {
+       LOG_ERROR << "Failed to connect PipeWire stream to node " << node_id;
+       return;
+     }
+@@ -908,6 +970,8 @@ class PipeWirePortalCapture : public IDisplayCapture {
+   struct pw_core* pw_core_ = nullptr;
+   struct pw_stream* pw_stream_ = nullptr;
+   struct spa_hook stream_listener_{};
++  GDBusConnection* portal_conn_ = nullptr;
++  std::string portal_session_path_;
+ 
+   int width_ = 0;
+   int height_ = 0;
