@@ -73,6 +73,8 @@ bool Backend::validPin(const QString &pin) {
 }
 
 QString Backend::senderPath() const {
+    const QString testSender = qEnvironmentVariable("WOLFCAST_TEST_SENDER");
+    if (!testSender.isEmpty()) return testSender;
     const QString local = QCoreApplication::applicationDirPath() + "/../vendor/extracted/usr/bin/doubletake";
     if (QFileInfo::exists(local)) return QFileInfo(local).canonicalFilePath();
     const QString adjacent = QCoreApplication::applicationDirPath() + "/doubletake";
@@ -118,7 +120,8 @@ void Backend::start(const QString &address, const QString &pin, bool audio) {
     m_sender.setProcessEnvironment(env);
     m_sender.setProgram(sender);
     QStringList args{"-target", target, "-resolution", "1920x1080", "-video-codec", "h264"};
-    if (!pin.isEmpty()) args << "-pair";
+    // Cynap may use the displayed code for HTTP Digest while rejecting a new
+    // AirPlay pair-setup request. Let doubletake negotiate pairing as needed.
     if (!audio) args << "-no-audio";
     m_sender.setArguments(args);
     m_sender.start();
