@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+"$ROOT/bin/build"
+install -Dm755 "$ROOT/build/wolfcast" "$HOME/.local/bin/wolfcast"
+install -Dm755 "$ROOT/vendor/extracted/usr/bin/doubletake" "$HOME/.local/bin/doubletake"
+install -Dm644 "$ROOT/pkgbuild/wolfcast.desktop" "$HOME/.local/share/applications/wolfcast.desktop"
+install -Dm644 "$ROOT/pkgbuild/wolfcast.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/wolfcast.svg"
+echo 'WolfCast installed in ~/.local. Open it from the Omarchy launcher.'

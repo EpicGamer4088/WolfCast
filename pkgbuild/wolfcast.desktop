@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=WolfCast
+Comment=Share your screen with a WolfVision Cynap
+Comment[de]=Bildschirm an WolfVision Cynap übertragen
+Exec=wolfcast
+Icon=wolfcast
+Terminal=false
+Categories=Network;Video;

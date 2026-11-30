@@ -1,0 +1,92 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Controls.Material
+import QtQuick.Layouts
+
+ApplicationWindow {
+    id: win
+    width: 660; height: 600; minimumWidth: 500; minimumHeight: 500
+    visible: true
+    title: qsTr("WolfCast – Cynap Bildschirmübertragung")
+    color: "#101114"
+    Material.theme: Material.Dark
+    Material.accent: backend.accent
+    property bool helpVisible: false
+
+    Shortcut { sequence: "?"; context: Qt.ApplicationShortcut; onActivated: helpVisible = !helpVisible }
+    Shortcut { sequence: "Q"; context: Qt.ApplicationShortcut; onActivated: Qt.quit() }
+    Shortcut { sequence: "Space"; context: Qt.ApplicationShortcut; onActivated: backend.streaming ? backend.stop() : backend.start(address.text, pin.text, audio.checked) }
+
+    ScrollView {
+        anchors.fill: parent
+        anchors.margins: 24
+        contentWidth: availableWidth
+        ColumnLayout {
+            width: parent.width
+            spacing: 16
+            Label { text: qsTr("WolfCast"); font.pixelSize: 30; font.bold: true; color: backend.accent }
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Bildschirm per AirPlay an einen WolfVision Cynap senden")
+                wrapMode: Text.WordWrap
+                color: "#b6bac3"
+            }
+            Rectangle { Layout.fillWidth: true; height: 1; color: "#34363d" }
+            RowLayout {
+                Layout.fillWidth: true
+                Button { text: qsTr("Geräte suchen"); onClicked: backend.scan() }
+                Label { Layout.fillWidth: true; text: qsTr("Oder die IP vom Cynap-Bildschirm eingeben"); wrapMode: Text.WordWrap; color: "#a5aab4" }
+            }
+            Repeater {
+                model: backend.devices
+                delegate: Button {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    text: modelData.name + "  ·  " + modelData.address
+                    onClicked: address.text = modelData.address
+                }
+            }
+            TextField {
+                id: address
+                Layout.fillWidth: true
+                placeholderText: qsTr("IP-Adresse oder Hostname des Cynap")
+                inputMethodHints: Qt.ImhUrlCharactersOnly
+            }
+            TextField {
+                id: pin
+                Layout.fillWidth: true
+                placeholderText: qsTr("Aktuelle PIN vom Bildschirm (falls AirPlay eine verlangt)")
+                inputMethodHints: Qt.ImhDigitsOnly | Qt.ImhSensitiveData
+                maximumLength: 8
+            }
+            CheckBox { id: audio; text: qsTr("Systemton übertragen"); checked: false }
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Beim Start die Bildschirmfreigabe von Hyprland/PipeWire bestätigen. Eine neue PIN bei jeder Sitzung erneut eingeben.")
+                wrapMode: Text.WordWrap
+                color: "#a5aab4"
+            }
+            Button {
+                Layout.fillWidth: true
+                highlighted: true
+                text: backend.streaming ? qsTr("Übertragung stoppen") : qsTr("Bildschirm übertragen")
+                onClicked: backend.streaming ? backend.stop() : backend.start(address.text, pin.text, audio.checked)
+            }
+            Label { Layout.fillWidth: true; text: backend.status; wrapMode: Text.WordWrap }
+            Button { text: qsTr("Diagnose anzeigen"); onClicked: diagnostics.visible = !diagnostics.visible }
+            ScrollView {
+                id: diagnostics
+                Layout.fillWidth: true
+                Layout.preferredHeight: 130
+                visible: false
+                TextArea { text: backend.log; readOnly: true; wrapMode: Text.WrapAnywhere; font.family: "monospace"; font.pixelSize: 11 }
+            }
+            Label {
+                visible: helpVisible
+                Layout.fillWidth: true
+                text: qsTr("Tastatur: Leertaste Start/Stopp · ? Hilfe · Q Beenden")
+                wrapMode: Text.WordWrap
+            }
+        }
+    }
+}
