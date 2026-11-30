@@ -1,3 +1,56 @@
+diff --git i/app/cli/main.cc w/app/cli/main.cc
+index a941695..e3de887 100644
+--- i/app/cli/main.cc
++++ w/app/cli/main.cc
+@@ -163,6 +163,8 @@ void PrintHelp() {
+       << "  --preset <preset>       Quality preset: Auto, High, Balanced, Smooth, Game, Cinema "
+          "(default: Auto)\n"
+       << "  --no-audio              Disable audio mirroring\n"
++      << "  --audio                 Enable audio mirroring\n"
++      << "  --keep-local-audio      Keep sound playing on the sender computer\n"
+       << "  --bitrate <kbps>        Custom video bitrate in kbps\n"
+       << "  --codec <h264|vp8>      Select video codec (h264 or vp8, default: h264)\n"
+       << "  --low-latency           Force 200ms target playout delay\n"
+@@ -207,6 +209,7 @@ int main(int argc, char** argv) {
+   bool preset_given = false;
+   bool codec_given = false;
+   bool audio_given = false;
++  bool keep_local_audio = false;
+   bool bitrate_given = false;
+   bool delay_given = false;
+   bool verify_given = false;
+@@ -278,6 +281,11 @@ int main(int argc, char** argv) {
+     } else if (arg == "--no-audio") {
+       audio_enabled_arg = false;
+       audio_given = true;
++    } else if (arg == "--audio") {
++      audio_enabled_arg = true;
++      audio_given = true;
++    } else if (arg == "--keep-local-audio") {
++      keep_local_audio = true;
+     } else if (arg == "--bitrate") {
+       const std::string value = value_for("--bitrate");
+       long long parsed = 0;
+@@ -328,6 +336,7 @@ int main(int argc, char** argv) {
+     SessionOverrides overrides;
+     if (preset_given) overrides.preset = preset_arg;
+     if (audio_given) overrides.enable_audio = audio_enabled_arg;
++    if (keep_local_audio) overrides.silence_host_speakers = false;
+     if (codec_given) overrides.video_codec = video_codec_arg;
+     if (bitrate_given) overrides.video_bitrate_kbps = bitrate_arg;
+     if (delay_given) overrides.target_delay_ms = target_delay_arg;
+diff --git i/core/include/castcore/config.h w/core/include/castcore/config.h
+index f74e7fe..e71744f 100644
+--- i/core/include/castcore/config.h
++++ w/core/include/castcore/config.h
+@@ -97,6 +97,7 @@ struct AppConfig {
+ struct SessionOverrides {
+   std::optional<QualityPreset> preset;
+   std::optional<bool> enable_audio;
++  std::optional<bool> silence_host_speakers;
+   std::optional<VideoCodec> video_codec;
+   std::optional<uint32_t> video_bitrate_kbps;  // unset or 0 = the preset's bitrate
+   std::optional<int> target_delay_ms;  // unset or <= 0 = the configured delay
 diff --git i/core/src/cast_channel.cc w/core/src/cast_channel.cc
 index bc25866..f13cadb 100644
 --- i/core/src/cast_channel.cc
@@ -45,6 +98,19 @@ index 5bca4ac..1cdb37a 100644
        return false;
      }
  
+diff --git i/core/src/config.cc w/core/src/config.cc
+index 2126b98..72091fb 100644
+--- i/core/src/config.cc
++++ w/core/src/config.cc
+@@ -123,7 +123,7 @@ SessionOptions BuildSessionOptions(const AppConfig& cfg, const SessionOverrides&
+   if (overrides.capture_fps && *overrides.capture_fps > 0) {
+     opts.capture_fps = *overrides.capture_fps;
+   }
+-  opts.silence_host_speakers = cfg.silence_host_speakers;
++  opts.silence_host_speakers = overrides.silence_host_speakers.value_or(cfg.silence_host_speakers);
+   opts.show_cursor = cfg.show_cursor;
+   opts.audio_process_name = cfg.audio_process_name;
+   opts.reconnect_window_s = cfg.reconnect_window_s;
 diff --git i/core/src/display_capture_wayland.cc w/core/src/display_capture_wayland.cc
 index 2fdfee5..b1781e4 100644
 --- i/core/src/display_capture_wayland.cc

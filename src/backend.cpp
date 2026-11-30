@@ -4,6 +4,11 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QFileSystemWatcher>
+#include <QHostAddress>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QNetworkReply>
+#include <QNetworkRequest>
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <QTimer>
@@ -25,7 +30,9 @@ Backend::Backend(QObject *parent) : QObject(parent) {
         appendLog(QString::fromUtf8(m_sender.readAllStandardOutput()));
     });
     connect(&m_sender, &QProcess::started, this, [this] {
-        m_status = tr("Verbindung wird aufgebaut … lokalen Bildschirm auswählen, falls ein Dialog erscheint.");
+        m_status = m_audioSilent
+            ? tr("Verbindung wird aufgebaut. Die lokale Standardausgabe ist stumm oder auf 0 %; Ton bleibt stumm.")
+            : tr("Verbindung wird aufgebaut … lokalen Bildschirm auswählen, falls ein Dialog erscheint.");
         emit changed();
     });
     connect(&m_sender, &QProcess::errorOccurred, this, [this](QProcess::ProcessError) {
@@ -39,21 +46,18 @@ Backend::Backend(QObject *parent) : QObject(parent) {
     });
     connect(&m_scan, &QProcess::finished, this, [this] {
         const QString output = QString::fromUtf8(m_scan.readAllStandardOutput());
-        m_devices.clear();
         for (const QString &line : output.split('\n')) {
             if (!line.startsWith("=;")) continue;
             const auto parts = line.split(';');
             if (parts.size() < 9 || parts[4] != (m_scanCast ? "_googlecast._tcp" : "_airplay._tcp")) continue;
             const QString ip = parts[7];
             if (!validAddress(ip)) continue;
-            bool found = false;
-            for (const auto &item : m_devices)
-                if (item.toMap().value("address").toString() == ip) found = true;
-            if (!found) m_devices.append(QVariantMap{{"name", parts[3]}, {"address", ip}});
+            addDevice(parts[3], ip);
         }
-        m_status = m_devices.isEmpty() ? tr("Kein Gerät gefunden. IP-Adresse manuell eingeben.")
-                                       : tr("%1 Gerät(e) gefunden.").arg(m_devices.size());
-        emit changed();
+        startUnicastScan();
+    });
+    connect(&m_scan, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) startUnicastScan();
     });
 }
 
@@ -108,17 +112,78 @@ void Backend::appendLog(const QString &value) {
     m_log += clean;
     if (m_log.size() > 16000) m_log = m_log.right(16000);
     if (clean.contains("screen capture started", Qt::CaseInsensitive) || clean.contains("Streaming. Press"))
-        m_status = tr("Übertragung läuft.");
+        m_status = m_audioSilent ? tr("Übertragung läuft. Lokale Standardausgabe ist stumm oder auf 0 %; kein Ton.")
+                                 : tr("Übertragung läuft.");
     emit changed();
 }
 
-void Backend::scan(bool chromecast) {
-    if (m_scan.state() != QProcess::NotRunning) return;
+void Backend::addDevice(const QString &name, const QString &address) {
+    for (const auto &item : m_devices)
+        if (item.toMap().value("address").toString() == address) return;
+    m_devices.append(QVariantMap{{"name", name}, {"address", address}});
+    if (!streaming()) m_status = tr("%1 Gerät(e) gefunden. Suche läuft …").arg(m_devices.size());
+    emit changed();
+}
+
+void Backend::scan(bool chromecast, const QString &addressHint) {
+    if (m_scanInProgress) return;
+    m_scanInProgress = true;
     m_scanCast = chromecast;
+    m_unicastStarted = false;
+    m_devices.clear();
+    QHostAddress hint(addressHint.trimmed());
+    const QString source = hint.protocol() == QAbstractSocket::IPv4Protocol
+        ? hint.toString() : QStringLiteral("192.168.39.248");
+    m_scanPrefix = source.left(source.lastIndexOf('.') + 1);
+    m_scanHosts.clear();
+    m_activeProbes = 0;
     const QString avahi = QStandardPaths::findExecutable("avahi-browse");
-    if (avahi.isEmpty()) { m_status = tr("avahi-browse fehlt. IP-Adresse manuell eingeben."); emit changed(); return; }
-    m_status = chromecast ? tr("Suche nach Chromecast-Empfängern …") : tr("Suche nach AirPlay-Empfängern …"); emit changed();
+    m_status = tr("Suche nach Geräten im Netz %1xxx …").arg(m_scanPrefix);
+    emit changed();
+    if (avahi.isEmpty()) { startUnicastScan(); return; }
     m_scan.start(avahi, {"-ptr", chromecast ? "_googlecast._tcp" : "_airplay._tcp"});
+}
+
+void Backend::startUnicastScan() {
+    if (m_unicastStarted) return;
+    m_unicastStarted = true;
+    // The school's Cynaps are on a routed subnet. mDNS multicast does not
+    // cross that route, so probe the bounded /24 with the Cast setup API.
+    const QString first = m_scanPrefix + QStringLiteral("248");
+    m_scanHosts.append(first);
+    for (int host = 1; host <= 254; ++host) {
+        if (host != 248) m_scanHosts.append(m_scanPrefix + QString::number(host));
+    }
+    pumpUnicastScan();
+}
+
+void Backend::pumpUnicastScan() {
+    while (m_activeProbes < 16 && !m_scanHosts.isEmpty()) {
+        const QString ip = m_scanHosts.takeFirst();
+        QNetworkRequest request(QUrl(QStringLiteral("http://") + ip + QStringLiteral(":8008/setup/eureka_info")));
+        request.setTransferTimeout(1200);
+        ++m_activeProbes;
+        QNetworkReply *reply = m_discoveryNet.get(request);
+        connect(reply, &QNetworkReply::finished, this, [this, reply, ip] {
+            if (reply->error() == QNetworkReply::NoError) {
+                const QJsonObject info = QJsonDocument::fromJson(reply->readAll()).object();
+                const QString name = info.value(QStringLiteral("name")).toString();
+                if (!name.isEmpty() && info.contains(QStringLiteral("cast_control_version")))
+                    addDevice(name, ip);
+            }
+            reply->deleteLater();
+            --m_activeProbes;
+            if (m_scanHosts.isEmpty() && m_activeProbes == 0) {
+                m_scanInProgress = false;
+                if (!streaming())
+                    m_status = m_devices.isEmpty() ? tr("Kein Gerät gefunden. IP-Adresse manuell eingeben.")
+                                                   : tr("%1 Gerät(e) gefunden.").arg(m_devices.size());
+                emit changed();
+            } else {
+                pumpUnicastScan();
+            }
+        });
+    }
 }
 
 void Backend::start(const QString &address, const QString &pin, bool audio, bool chromecast) {
@@ -129,7 +194,37 @@ void Backend::start(const QString &address, const QString &pin, bool audio, bool
     const QString sender = chromecast ? castSenderPath() : senderPath();
     if (sender.isEmpty()) { m_status = tr("Übertragungssender fehlt. Bitte Installationsanleitung lesen."); emit changed(); return; }
     m_log.clear();
+    m_audioSilent = false;
+    if (audio) {
+        const QString pactl = QStandardPaths::findExecutable("pactl");
+        if (!pactl.isEmpty()) {
+            auto runPactl = [&pactl](const QString &command) {
+                QProcess check;
+                check.start(pactl, {command, "@DEFAULT_SINK@"});
+                if (!check.waitForFinished(1000)) { check.kill(); check.waitForFinished(); return QString(); }
+                return check.exitCode() == 0 ? QString::fromUtf8(check.readAllStandardOutput()) : QString();
+            };
+            const QString mute = runPactl("get-sink-mute");
+            const QString volume = runPactl("get-sink-volume");
+            const QRegularExpression percent("(\\d+)%");
+            auto matches = percent.globalMatch(volume);
+            bool hasVolume = false;
+            bool audibleVolume = false;
+            while (matches.hasNext()) {
+                hasVolume = true;
+                audibleVolume |= matches.next().captured(1).toInt() > 0;
+            }
+            m_audioSilent = mute.contains("yes", Qt::CaseInsensitive) || (hasVolume && !audibleVolume);
+        }
+    }
     QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    if (chromecast && !QFileInfo::exists("/usr/lib/libprotobuf.so.36.1.0")) {
+        const QString privateLib = QDir::homePath() + "/.local/lib/wolfcast";
+        if (QFileInfo::exists(privateLib + "/libprotobuf.so.36.1.0")) {
+            const QString existing = env.value("LD_LIBRARY_PATH");
+            env.insert("LD_LIBRARY_PATH", privateLib + (existing.isEmpty() ? "" : ":" + existing));
+        }
+    }
     if (!chromecast && !pin.isEmpty()) env.insert("DOUBLETAKE_CODE", pin);
     else env.remove("DOUBLETAKE_CODE");
     m_sender.setProcessEnvironment(env);
@@ -137,7 +232,8 @@ void Backend::start(const QString &address, const QString &pin, bool audio, bool
     QStringList args;
     if (chromecast) {
         args = {"--device", target, "--display", "0", "--preset", "Balanced"};
-        if (!audio) args << "--no-audio";
+        args << (audio ? "--audio" : "--no-audio");
+        if (audio) args << "--keep-local-audio";
     } else {
         args = {"-target", target, "-resolution", "1920x1080", "-video-codec", "h264"};
         if (!audio) args << "-no-audio";

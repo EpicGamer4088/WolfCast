@@ -75,11 +75,20 @@ gst-inspect-1.0 nvh264enc  # NVIDIA, sonst z. B. x264enc
 doubletake-wolfcast -version
 ```
 
-Die Gerätesuche nutzt `avahi-browse`; in Netzwerken ohne mDNS funktioniert
-weiterhin die manuelle IP-Eingabe. Bei einem fehlenden GStreamer-Encoder die
+Die Gerätesuche nutzt zuerst mDNS und fragt danach das begrenzte /24-Netz der
+eingegebenen IP direkt ab. Ohne IP beginnt sie im Schulnetz `192.168.39.*`.
+Das ist nötig, weil mDNS die Route vom Schul-WLAN zum Cynap-Netz nicht überquert.
+Die Namen stammen aus der Cast-Geräteinformation (`/setup/eureka_info`).
+Bei einem fehlenden GStreamer-Encoder die
 Paketinstallation oben ausführen. Ein erreichbares, aber nicht verbundenes
 Gerät kann auf deaktiviertes AirPlay, eine andere PIN, eine Firewall oder ein
 anderes Netzwerk hinweisen.
+
+Wenn **Systemton übertragen** aktiviert ist, erzwingt WolfCast Audio im Sender
+und lässt die lokale Ausgabe eingeschaltet. Die Monitoraufnahme enthält aber
+Stille, wenn die lokale Standardausgabe stumm oder auf 0 % gestellt ist; WolfCast
+zeigt diesen Zustand während der Übertragung an. Für Ton muss die lokale
+Standardausgabe aktiv sein.
 
 ## Drittkomponente
 

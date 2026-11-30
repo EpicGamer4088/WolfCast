@@ -1,4 +1,4 @@
-QT += core gui testlib
+QT += core gui testlib network
 CONFIG += c++17 testcase
 TEMPLATE = app
 TARGET = wolfcast_tests

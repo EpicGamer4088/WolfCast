@@ -48,7 +48,7 @@ ApplicationWindow {
             }
             RowLayout {
                 Layout.fillWidth: true
-                Button { text: qsTr("Geräte suchen"); onClicked: backend.scan(mode.currentIndex === 0) }
+                Button { text: qsTr("Geräte suchen"); onClicked: backend.scan(mode.currentIndex === 0, address.text) }
                 Label { Layout.fillWidth: true; text: qsTr("Oder die IP vom Cynap-Bildschirm eingeben"); wrapMode: Text.WordWrap; color: "#a5aab4" }
             }
             Repeater {
@@ -75,6 +75,13 @@ ApplicationWindow {
                 maximumLength: 8
             }
             CheckBox { id: audio; text: qsTr("Systemton übertragen"); checked: false }
+            Label {
+                Layout.fillWidth: true
+                visible: audio.checked
+                text: qsTr("Für Systemton muss die lokale Standardausgabe eingeschaltet sein und Lautstärke über 0 haben.")
+                wrapMode: Text.WordWrap
+                color: "#a5aab4"
+            }
             Label {
                 Layout.fillWidth: true
                 text: qsTr("Die Bildschirmauswahl erfolgt auf diesem Linux-Rechner. Am Cynap erscheint dafür kein Portal.")

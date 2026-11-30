@@ -1,6 +1,7 @@
 #pragma once
 #include <QObject>
 #include <QProcess>
+#include <QNetworkAccessManager>
 #include <QVariantList>
 
 class Backend : public QObject {
@@ -18,7 +19,7 @@ public:
     bool streaming() const { return m_sender.state() != QProcess::NotRunning; }
     QVariantList devices() const { return m_devices; }
     QString accent() const { return m_accent; }
-    Q_INVOKABLE void scan(bool chromecast);
+    Q_INVOKABLE void scan(bool chromecast, const QString &addressHint);
     Q_INVOKABLE void start(const QString &address, const QString &pin, bool audio, bool chromecast);
     Q_INVOKABLE void stop();
     static bool validAddress(const QString &address);
@@ -27,9 +28,19 @@ private:
     void appendLog(const QString &value);
     void readAccent();
     QString senderPath() const;
+    void addDevice(const QString &name, const QString &address);
+    void startUnicastScan();
+    void pumpUnicastScan();
     QProcess m_sender;
     QProcess m_scan;
+    QNetworkAccessManager m_discoveryNet;
     bool m_scanCast = false;
+    bool m_scanInProgress = false;
+    bool m_unicastStarted = false;
+    bool m_audioSilent = false;
+    QString m_scanPrefix;
+    QStringList m_scanHosts;
+    int m_activeProbes = 0;
     QVariantList m_devices;
     QString m_status;
     QString m_log;

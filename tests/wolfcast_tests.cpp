@@ -69,6 +69,31 @@ private slots:
         QVERIFY(args.contains("--no-audio"));
         QVERIFY(!args.contains("--no-verify"));
     }
+    void castAudioChoiceOverridesSenderConfig() {
+        QTemporaryDir dir;
+        const QString sender = dir.filePath("sender");
+        const QString result = dir.filePath("arguments");
+        QFile script(sender);
+        QVERIFY(script.open(QIODevice::WriteOnly));
+        script.write("#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$WOLFCAST_TEST_RESULT\"\n");
+        script.close();
+        QVERIFY(QFile::setPermissions(sender, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        qputenv("WOLFCAST_TEST_CAST_SENDER", sender.toUtf8());
+        qputenv("WOLFCAST_TEST_RESULT", result.toUtf8());
+        {
+            Backend backend;
+            backend.start("192.0.2.20", "", true, true);
+            QTRY_VERIFY(QFile::exists(result));
+        }
+        qunsetenv("WOLFCAST_TEST_CAST_SENDER");
+        qunsetenv("WOLFCAST_TEST_RESULT");
+        QFile output(result);
+        QVERIFY(output.open(QIODevice::ReadOnly));
+        const QByteArray args = output.readAll();
+        QVERIFY(args.contains("--audio\n"));
+        QVERIFY(args.contains("--keep-local-audio\n"));
+        QVERIFY(!args.contains("--no-audio"));
+    }
 };
 QTEST_MAIN(WolfCastTests)
 #include "wolfcast_tests.moc"
