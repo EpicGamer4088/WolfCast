@@ -12,6 +12,9 @@ chown -R wolfcast-builder:wolfcast-builder "/tmp/wolfcast-$VERSION"
 su wolfcast-builder -s /bin/bash -c \
   "cd /tmp/wolfcast-$VERSION/pkgbuild && makepkg --noconfirm --clean"
 PACKAGE="wolfcast-$VERSION-1-x86_64.pkg.tar.zst"
+pacman -U --noconfirm "/tmp/wolfcast-$VERSION/pkgbuild/$PACKAGE"
+doubletake-wolfcast -version
+castmirror-wolfcast --help > /dev/null
 install -m644 "/tmp/wolfcast-$VERSION/pkgbuild/$PACKAGE" "/src/release/$PACKAGE"
 if [ -n "${WOLFCAST_HOST_UID:-}" ]; then
   chown "$WOLFCAST_HOST_UID:$WOLFCAST_HOST_GID" "/src/release/$PACKAGE"

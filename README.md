@@ -23,9 +23,11 @@ Die Pakete enthalten WolfCast und beide für die jeweilige Distribution
 gebauten Sender. Für Arch/Omarchy, Fedora 42 und Debian 13 liegen sie in `release/`:
 
 ```sh
-sudo pacman -U ./release/wolfcast-0.5.0-1-x86_64.pkg.tar.zst
-sudo dnf install ./release/wolfcast-0.5.0-1.fc42.x86_64.rpm
-sudo apt install ./release/wolfcast_0.5.0-1_amd64_debian13.deb
+version=$(cat VERSION)
+(cd release && sha256sum -c SHA256SUMS)
+sudo pacman -U "./release/wolfcast-${version}-1-x86_64.pkg.tar.zst"
+sudo dnf install "./release/wolfcast-${version}-1.fc42.x86_64.rpm"
+sudo apt install "./release/wolfcast_${version}-1_amd64_debian13.deb"
 ```
 
 Der jeweilige Befehl gilt nur auf der genannten Distribution. `./bin/install`
