@@ -1,0 +1,33 @@
+WolfCast @VERSION@-1 installieren
+===============================
+
+Diese Datei ist eine Anleitung. Sie führt keine Installation aus.
+Die folgenden Befehle im Ordner mit dieser Datei ausführen.
+
+1. Paketdateien prüfen:
+
+   sha256sum -c SHA256SUMS
+
+2. Nur den Befehl für das eigene Betriebssystem ausführen:
+
+   Arch Linux / Omarchy (x86_64):
+   sudo pacman -U ./wolfcast-@VERSION@-1-x86_64.pkg.tar.zst
+
+   Fedora 42 (x86_64):
+   sudo dnf install ./wolfcast-@VERSION@-1.fc42.x86_64.rpm
+
+   Debian 13 (amd64):
+   sudo apt install ./wolfcast_@VERSION@-1_amd64_debian13.deb
+
+   Meldet pacman fehlende Abhängigkeiten, diese zuerst mit
+   "sudo pacman -Syu --needed PAKETNAME" installieren. PAKETNAME
+   durch den Namen aus der Fehlermeldung ersetzen. Danach den
+   Arch-Installationsbefehl wiederholen.
+
+3. WolfCast im Anwendungsstarter oder mit "wolfcast" starten.
+
+Auf Omarchy sollte "command -v wolfcast" /usr/bin/wolfcast ausgeben.
+Zeigt es ~/.local/bin/wolfcast, liegt dort noch eine ältere Benutzerinstallation.
+
+Der Cynap und der Computer müssen im selben erreichbaren Netzwerk sein.
+Für die Bildschirmfreigabe erscheint gegebenenfalls ein Dialog auf dem Computer.

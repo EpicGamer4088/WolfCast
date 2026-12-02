@@ -74,9 +74,12 @@ esac
 ARCH_PACKAGE="wolfcast-$VERSION-1-x86_64.pkg.tar.zst"
 FEDORA_PACKAGE="wolfcast-$VERSION-1.fc42.x86_64.rpm"
 DEBIAN_PACKAGE="wolfcast_${VERSION}-1_amd64_debian13.deb"
+sed "s/@VERSION@/$VERSION/g" "$ROOT/packaging/INSTALLIEREN.txt.in" \
+  > "$ROOT/release/INSTALLIEREN.txt.tmp"
+mv "$ROOT/release/INSTALLIEREN.txt.tmp" "$ROOT/release/INSTALLIEREN.txt"
 (cd "$ROOT/release" &&
   {
-    for package in "$ARCH_PACKAGE" "$FEDORA_PACKAGE" "$DEBIAN_PACKAGE"; do
+    for package in "$ARCH_PACKAGE" "$FEDORA_PACKAGE" "$DEBIAN_PACKAGE" INSTALLIEREN.txt; do
       if [ "$MODE" = all ]; then test -s "$package"; fi
       if [ -s "$package" ]; then sha256sum "$package"; fi
     done
