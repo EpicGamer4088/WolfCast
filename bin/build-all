@@ -1,0 +1,28 @@
+#!/bin/sh
+set -eu
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+BUILD_DIR="${WOLFCAST_BUILD_DIR:-$ROOT/build}"
+JOBS="${WOLFCAST_JOBS:-4}"
+mkdir -p "$BUILD_DIR/sources" "$BUILD_DIR/bin"
+
+if [ ! -f "$BUILD_DIR/sources/castmirror/CMakeLists.txt" ]; then
+    tar -xzf "$ROOT/vendor/sources/castmirror-1.0.4-wolfcast-source.tar.gz" -C "$BUILD_DIR/sources"
+fi
+if [ ! -f "$BUILD_DIR/sources/doubletake/go.mod" ]; then
+    tar -xzf "$ROOT/vendor/sources/doubletake-0.7.0-wolfcast-source.tar.gz" -C "$BUILD_DIR/sources"
+fi
+
+cmake -S "$BUILD_DIR/sources/castmirror" -B "$BUILD_DIR/castmirror" -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release -DCASTMIRROR_BUILD_GUI=OFF -DBUILD_TESTING=OFF
+cmake --build "$BUILD_DIR/castmirror" --target castmirror -j "$JOBS"
+install -m755 "$BUILD_DIR/castmirror/app/castmirror" "$BUILD_DIR/bin/castmirror-wolfcast"
+
+(cd "$BUILD_DIR/sources/doubletake" &&
+    GOTOOLCHAIN=auto go build -mod=vendor -trimpath \
+      -ldflags='-s -w -X doubletake/internal/version.Version=v0.7.0-wolfcast -X doubletake/internal/version.Commit=3c768321b21e' \
+      -o "$BUILD_DIR/bin/doubletake-wolfcast" ./cmd/doubletake)
+
+mkdir -p "$BUILD_DIR/wolfcast"
+(cd "$BUILD_DIR/wolfcast" && qmake6 "$ROOT/wolfcast.pro" && make -j "$JOBS")
+install -m755 "$BUILD_DIR/wolfcast/wolfcast" "$BUILD_DIR/bin/wolfcast"
+echo "Built all WolfCast components in $BUILD_DIR/bin"

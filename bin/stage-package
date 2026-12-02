@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+DEST="${1:?usage: stage-package DESTDIR [LICENSE_DIR]}"
+LICENSE_DIR="${2:-/usr/share/licenses/wolfcast}"
+BUILD_DIR="${WOLFCAST_BUILD_DIR:-$ROOT/build}"
+for name in wolfcast castmirror-wolfcast doubletake-wolfcast; do
+    install -Dm755 "$BUILD_DIR/bin/$name" "$DEST/usr/bin/$name"
+done
+install -Dm644 "$ROOT/pkgbuild/wolfcast.desktop" "$DEST/usr/share/applications/wolfcast.desktop"
+install -Dm644 "$ROOT/pkgbuild/wolfcast.svg" "$DEST/usr/share/icons/hicolor/scalable/apps/wolfcast.svg"
+for name in LICENSE NOTICE THIRD_PARTY_NOTICES.md; do
+    install -Dm644 "$ROOT/$name" "$DEST$LICENSE_DIR/$name"
+done
+install -Dm644 "$ROOT/vendor/extracted/usr/share/licenses/doubletake/LICENSE" "$DEST$LICENSE_DIR/DOUBLETAKE-LICENSE"
+install -Dm644 "$ROOT/vendor/extracted/usr/share/licenses/doubletake/COPYING.GPL" "$DEST$LICENSE_DIR/DOUBLETAKE-COPYING.GPL"
+install -Dm644 "$ROOT/vendor/castmirror/LICENSE" "$DEST$LICENSE_DIR/CASTMIRROR-LICENSE"
+install -Dm644 "$ROOT/vendor/castmirror/NOTICE" "$DEST$LICENSE_DIR/CASTMIRROR-NOTICE"

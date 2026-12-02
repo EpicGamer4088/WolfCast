@@ -1,0 +1,48 @@
+#!/bin/sh
+set -eu
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)"
+ARCH="$(dpkg --print-architecture)"
+VERSION=0.5.0
+STAGE="$ROOT/build/deb-stage"
+rm -rf "$STAGE"
+"$ROOT/bin/build-all"
+"$ROOT/bin/test"
+"$ROOT/bin/stage-package" "$STAGE" /usr/share/doc/wolfcast
+mkdir -p "$STAGE/DEBIAN"
+cat > "$STAGE/DEBIAN/control" <<EOF
+Package: wolfcast
+Version: $VERSION-1
+Section: video
+Priority: optional
+Architecture: $ARCH
+Maintainer: Tim Platzer <noreply@github.com>
+Depends: @SHLIBS@, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qt6-wayland, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-plugins-bad, gstreamer1.0-plugins-ugly, gstreamer1.0-pipewire, xdg-desktop-portal, pulseaudio-utils
+Description: Screen sharing to WolfVision Cynap via Google Cast or AirPlay
+ WolfCast shares a Linux screen with WolfVision Cynap receivers using
+ Google Cast or AirPlay. It includes locally rebuilt sender binaries.
+EOF
+mkdir -p "$ROOT/build/deb-work/debian"
+cat > "$ROOT/build/deb-work/debian/control" <<'EOF'
+Source: wolfcast
+Section: video
+Priority: optional
+Maintainer: Tim Platzer <noreply@github.com>
+Standards-Version: 4.7.0
+
+Package: wolfcast
+Architecture: any
+Depends: libc6
+Description: Screen sharing to WolfVision Cynap
+ Linux screen sharing via Google Cast or AirPlay.
+EOF
+(cd "$ROOT/build/deb-work" && \
+  dpkg-shlibdeps --package=wolfcast -O -e"$STAGE/usr/bin/wolfcast" \
+    -e"$STAGE/usr/bin/castmirror-wolfcast" \
+    -e"$STAGE/usr/bin/doubletake-wolfcast") \
+  > "$ROOT/build/dpkg-shlibdeps.out" 2> "$ROOT/build/dpkg-shlibdeps.log"
+sed -n 's/^shlibs:Depends=//p' "$ROOT/build/dpkg-shlibdeps.out" > "$ROOT/build/deb-shlibs-depends"
+DEPS="$(cat "$ROOT/build/deb-shlibs-depends")"
+[ -n "$DEPS" ] || { cat "$ROOT/build/dpkg-shlibdeps.log" >&2; exit 1; }
+sed -i "s/@SHLIBS@/$DEPS/" "$STAGE/DEBIAN/control"
+mkdir -p "$ROOT/release"
+dpkg-deb --root-owner-group --build "$STAGE" "$ROOT/release/wolfcast_${VERSION}-1_${ARCH}_debian13.deb"

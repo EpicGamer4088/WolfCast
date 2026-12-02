@@ -81,10 +81,10 @@ bool Backend::validPin(const QString &pin) {
 QString Backend::senderPath() const {
     const QString testSender = qEnvironmentVariable("WOLFCAST_TEST_SENDER");
     if (!testSender.isEmpty()) return testSender;
-    const QString local = QCoreApplication::applicationDirPath() + "/../vendor/extracted/usr/bin/doubletake";
-    if (QFileInfo::exists(local)) return QFileInfo(local).canonicalFilePath();
     const QString adjacent = QCoreApplication::applicationDirPath() + "/doubletake-wolfcast";
     if (QFileInfo::exists(adjacent)) return adjacent;
+    const QString development = QCoreApplication::applicationDirPath() + "/bin/doubletake-wolfcast";
+    if (QFileInfo::exists(development)) return development;
     const QString packaged = QStandardPaths::findExecutable("doubletake-wolfcast");
     if (!packaged.isEmpty()) return packaged;
     return QStandardPaths::findExecutable("doubletake");
@@ -93,10 +93,10 @@ QString Backend::senderPath() const {
 static QString castSenderPath() {
     const QString testSender = qEnvironmentVariable("WOLFCAST_TEST_CAST_SENDER");
     if (!testSender.isEmpty()) return testSender;
-    const QString local = QCoreApplication::applicationDirPath() + "/../vendor/castmirror/castmirror";
-    if (QFileInfo::exists(local)) return QFileInfo(local).canonicalFilePath();
     const QString adjacent = QCoreApplication::applicationDirPath() + "/castmirror-wolfcast";
     if (QFileInfo::exists(adjacent)) return adjacent;
+    const QString development = QCoreApplication::applicationDirPath() + "/bin/castmirror-wolfcast";
+    if (QFileInfo::exists(development)) return development;
     return QStandardPaths::findExecutable("castmirror-wolfcast");
 }
 
@@ -253,13 +253,6 @@ void Backend::start(const QString &address, const QString &pin, bool audio, bool
         }
     }
     QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
-    if (chromecast && !QFileInfo::exists("/usr/lib/libprotobuf.so.36.1.0")) {
-        const QString privateLib = QDir::homePath() + "/.local/lib/wolfcast";
-        if (QFileInfo::exists(privateLib + "/libprotobuf.so.36.1.0")) {
-            const QString existing = env.value("LD_LIBRARY_PATH");
-            env.insert("LD_LIBRARY_PATH", privateLib + (existing.isEmpty() ? "" : ":" + existing));
-        }
-    }
     if (!chromecast && !pin.isEmpty()) env.insert("DOUBLETAKE_CODE", pin);
     else env.remove("DOUBLETAKE_CODE");
     m_sender.setProcessEnvironment(env);

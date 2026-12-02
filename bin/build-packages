@@ -1,0 +1,34 @@
+#!/bin/sh
+set -eu
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+VERSION=0.5.0
+case "${1:-all}" in
+  fedora|debian|all) ;;
+  *) echo 'Usage: build-packages [fedora|debian|all]' >&2; exit 2 ;;
+esac
+mkdir -p "$ROOT/release" "$ROOT/build/package-source"
+tar -C "$ROOT" --exclude=.git --exclude=build --exclude=release --exclude=pkgbuild/pkg --exclude=pkgbuild/src \
+    --transform="s,^,wolfcast-$VERSION/," -czf "$ROOT/build/package-source/wolfcast-$VERSION.tar.gz" .
+
+case "${1:-all}" in
+  fedora|all)
+    podman run --rm -v "$ROOT":/src:z registry.fedoraproject.org/fedora:42 \
+      /src/packaging/fedora/build-container
+    ;;
+esac
+case "${1:-all}" in
+  debian|all)
+    podman run --rm -v "$ROOT":/src:z docker.io/library/debian:trixie sh -ec '
+      apt-get update
+      DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        ca-certificates cmake ninja-build g++ make golang-go pkg-config qt6-base-dev \
+        qt6-declarative-dev libprotobuf-dev protobuf-compiler libssl-dev libopus-dev \
+        libavcodec-dev libswscale-dev libavutil-dev libpipewire-0.3-dev libpulse-dev \
+        libx11-dev libxext-dev libxrandr-dev libxfixes-dev libxdamage-dev \
+        libxcomposite-dev libglib2.0-dev nlohmann-json3-dev \
+        libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev dpkg-dev
+      cd /src
+      ./packaging/debian/build-deb
+    '
+    ;;
+esac

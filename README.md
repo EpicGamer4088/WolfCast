@@ -2,7 +2,7 @@
 
 ![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue)
 
-WolfCast ist eine kleine Omarchy-App, die den Linux-Bildschirm über Chromecast
+WolfCast ist eine Linux-App, die den Bildschirm über Chromecast
 an einen WolfVision Cynap sendet. Die Windows-EXE `vSolutionCast.exe` verwendet laut
 WolfVision ein eigenes, nicht dokumentiertes Übertragungsprotokoll. WolfCast
 verwendet deshalb **Chromecast**. AirPlay ist als alternative Option vorhanden;
@@ -19,29 +19,23 @@ Rechner und Cynap müssen über LAN oder WLAN erreichbar sein.
 
 ## Installation
 
-Im Projektordner:
+Die Pakete enthalten WolfCast und beide lokal für die jeweilige Distribution
+gebauten Sender. Für Fedora 42 und Debian 13 liegen die Pakete in `release/`:
 
 ```sh
-./bin/install-user
+sudo dnf install ./release/wolfcast-0.5.0-1.fc42.x86_64.rpm
+sudo apt install ./release/wolfcast_0.5.0-1_amd64_debian13.deb
 ```
 
-Damit sind App und die Übertragungssender im Benutzerkonto installiert.
-Für Omarchy startet man **WolfCast** danach über `Super + Space`. Der Sender
-benötigt GStreamer-Plugins und PipeWire. Falls die unten genannten Checks
-fehlschlagen, fehlen Systempakete; installiere sie einmalig mit:
-
-```sh
-sudo pacman -S --needed gstreamer gst-plugins-base gst-plugins-good \
-  gst-plugins-bad gst-plugins-ugly gst-plugin-pipewire \
-  xdg-desktop-portal xdg-desktop-portal-hyprland avahi \
-  protobuf openssl opus ffmpeg pipewire libpulse
-```
-
-Alternative als Arch-Paket: `./bin/install`. Das Paket enthält App und beide
-Sender und zieht die Laufzeitpakete nach. Es erfordert sudo für die
-Paketinstallation. Das fertige Paket in `release/` lässt sich auf einem
-anderen aktuellen Omarchy/Arch-System mit `sudo pacman -U ./wolfcast-*.pkg.tar.zst`
-installieren (bei mehreren Versionen eine konkrete Paketdatei auswählen); auf älteren Systemständen können Bibliotheksversionen abweichen.
+Der jeweilige Befehl gilt nur auf der genannten Distribution. Für Arch/Omarchy
+wird das Paket im Projektordner mit `./bin/install` gebaut und installiert.
+Der lokale Build aus denselben Quellen ist mit `./bin/install-user` möglich,
+sofern die Entwicklungsbibliotheken installiert sind. Fedora- und Debian-Pakete
+lassen sich mit Podman und `./bin/build-packages fedora` beziehungsweise
+`./bin/build-packages debian` neu bauen. `./bin/build-packages all` erstellt
+beide. Auf Wayland muss ein passendes `xdg-desktop-portal` für die
+Bildschirmfreigabe eingerichtet sein. GStreamer-Plugins und PipeWire werden
+für Ton und AirPlay benötigt.
 
 ## Benutzung
 
@@ -94,9 +88,9 @@ Standardausgabe aktiv sein.
 
 ## Drittkomponenten
 
-`vendor/castmirror/castmirror` wurde aus
+`castmirror-wolfcast` wird für jedes Paket aus dem modifizierten
 [CastMirror linux-v1.0.4](https://github.com/vindeckyy/CastMirror/releases/tag/linux-v1.0.4)
-gebaut. `vendor/castmirror/cynap-compat.patch` korrigiert die
+Quellarchiv gebaut. `vendor/castmirror/cynap-compat.patch` korrigiert die
 Cast-Authentifizierung für ältere Geräte, die keinen Nonce-Echo-Wert senden,
 und die Wayland-Bildschirmaufnahme über `OpenPipeWireRemote`. Die Portal-Sitzung
 bleibt während der Aufnahme offen. Zertifikatskette und Signatur über das

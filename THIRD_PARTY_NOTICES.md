@@ -6,7 +6,7 @@ Die PolyForm Noncommercial License 1.0.0 gilt ausschließlich für eigene WolfCa
 
 - Upstream: https://github.com/vindeckyy/CastMirror/releases/tag/linux-v1.0.4
 - Lizenz: Apache-2.0
-- Programm: `vendor/castmirror/castmirror`
+- Paketprogramm: `/usr/bin/castmirror-wolfcast` (aus dem Quellarchiv neu gebaut)
 - Lizenz und Hinweise: `vendor/castmirror/LICENSE`, `vendor/castmirror/NOTICE`
 - Änderungen: `vendor/castmirror/cynap-compat.patch` (Cast-Authentifizierung für ältere Empfänger und Wayland/PipeWire-Portalaufnahme). Eigene Änderungen an CastMirror werden unter Apache-2.0 bereitgestellt; bestehende Rechte Dritter bleiben unberührt.
 - Vollständiger modifizierter Quellstand und Bauhinweise: `vendor/sources/castmirror-1.0.4-wolfcast-source.tar.gz` und `vendor/sources/README.md` ([öffentlich abrufbar](https://github.com/EpicGamer4088/WolfCast/tree/master/vendor/sources)).

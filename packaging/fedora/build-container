@@ -1,0 +1,30 @@
+#!/bin/sh
+set -eu
+cat > /etc/yum.repos.d/wolfcast-build.repo <<'EOF'
+[wolfcast-base]
+name=Fedora 42 archive
+baseurl=https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/42/Everything/x86_64/os/
+enabled=1
+gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-42-x86_64
+
+[wolfcast-updates]
+name=Fedora 42 updates archive
+baseurl=https://archives.fedoraproject.org/pub/archive/fedora/linux/updates/42/Everything/x86_64/
+enabled=1
+gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-42-x86_64
+EOF
+dnf -y --disablerepo='*' --enablerepo=wolfcast-base,wolfcast-updates \
+  --setopt=install_weak_deps=False install \
+  rpm-build cmake gcc-c++ golang make ninja-build pkgconf-pkg-config \
+  qt6-qtbase-devel qt6-qtdeclarative-devel protobuf-devel protobuf-compiler \
+  openssl-devel opus-devel ffmpeg-free-devel pipewire-devel pulseaudio-libs-devel \
+  libX11-devel libXext-devel libXrandr-devel libXfixes-devel libXdamage-devel \
+  libXcomposite-devel glib2-devel json-devel gstreamer1-devel \
+  gstreamer1-plugins-base-devel
+mkdir -p /tmp/rpmbuild/BUILD /tmp/rpmbuild/BUILDROOT /tmp/rpmbuild/RPMS \
+  /tmp/rpmbuild/SOURCES /tmp/rpmbuild/SPECS /tmp/rpmbuild/SRPMS
+cp /src/build/package-source/wolfcast-0.5.0.tar.gz /tmp/rpmbuild/SOURCES/
+rpmbuild -bb --define '_topdir /tmp/rpmbuild' /src/packaging/fedora/wolfcast.spec
+cp /tmp/rpmbuild/RPMS/x86_64/wolfcast-0.5.0-1.fc42.x86_64.rpm /src/release/

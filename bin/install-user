@@ -1,10 +1,10 @@
 #!/bin/sh
 set -eu
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
-"$ROOT/bin/build"
-install -Dm755 "$ROOT/build/wolfcast" "$HOME/.local/bin/wolfcast"
-install -Dm755 "$ROOT/vendor/extracted/usr/bin/doubletake" "$HOME/.local/bin/doubletake-wolfcast"
-install -Dm755 "$ROOT/vendor/castmirror/castmirror" "$HOME/.local/bin/castmirror-wolfcast"
+"$ROOT/bin/build-all"
+install -Dm755 "$ROOT/build/bin/wolfcast" "$HOME/.local/bin/wolfcast"
+install -Dm755 "$ROOT/build/bin/doubletake-wolfcast" "$HOME/.local/bin/doubletake-wolfcast"
+install -Dm755 "$ROOT/build/bin/castmirror-wolfcast" "$HOME/.local/bin/castmirror-wolfcast"
 install -Dm644 "$ROOT/pkgbuild/wolfcast.desktop" "$HOME/.local/share/applications/wolfcast.desktop"
 install -Dm644 "$ROOT/pkgbuild/wolfcast.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/wolfcast.svg"
 LICENSE_DIR="$HOME/.local/share/licenses/wolfcast"
@@ -15,4 +15,4 @@ install -Dm644 "$ROOT/vendor/extracted/usr/share/licenses/doubletake/LICENSE" "$
 install -Dm644 "$ROOT/vendor/extracted/usr/share/licenses/doubletake/COPYING.GPL" "$LICENSE_DIR/DOUBLETAKE-COPYING.GPL"
 install -Dm644 "$ROOT/vendor/castmirror/LICENSE" "$LICENSE_DIR/CASTMIRROR-LICENSE"
 install -Dm644 "$ROOT/vendor/castmirror/NOTICE" "$LICENSE_DIR/CASTMIRROR-NOTICE"
-echo 'WolfCast installed in ~/.local. Open it from the Omarchy launcher.'
+echo 'WolfCast installed in ~/.local. Open it from your application launcher.'
