@@ -72,5 +72,8 @@ or AirPlay. It includes locally rebuilt CastMirror and Doubletake senders.
 %license /usr/share/licenses/wolfcast/CASTMIRROR-NOTICE
 
 %changelog
+* Wed Dec 02 2026 Tim Platzer <noreply@github.com> - 0.5.1-1
+- Follow the desktop accent color on GNOME and Qt desktops
+
 * Tue Dec 01 2026 Tim Platzer <noreply@github.com> - 0.5.0-1
 - Build native sender binaries on the target distribution

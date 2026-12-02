@@ -17,6 +17,10 @@ tatsächliche Bildübertragung muss vor Ort mit sichtbarem Bildschirm geprüft w
 Chromecast muss auf der betreffenden Cynap-Netzwerkschnittstelle aktiv sein.
 Rechner und Cynap müssen über LAN oder WLAN erreichbar sein.
 
+Die Akzentfarbe folgt der lokalen Themendatei, falls vorhanden. Unter GNOME
+übernimmt WolfCast die eingestellte Akzentfarbe und reagiert auf Änderungen.
+Auf anderen Desktops verwendet es die Auswahlfarbe der Qt-Systempalette.
+
 ## Installation
 
 Die Pakete enthalten WolfCast und beide für die jeweilige Distribution
