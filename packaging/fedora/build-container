@@ -18,7 +18,7 @@ gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-42-x86_64
 EOF
 dnf -y --disablerepo='*' --enablerepo=wolfcast-base,wolfcast-updates \
   --setopt=install_weak_deps=False install \
-  rpm-build cmake gcc-c++ golang make ninja-build pkgconf-pkg-config \
+  rpm-build cmake gcc-c++ golang make patch ninja-build pkgconf-pkg-config \
   qt6-qtbase-devel qt6-qtdeclarative-devel protobuf-devel protobuf-compiler \
   openssl-devel opus-devel ffmpeg-free-devel pipewire-devel pulseaudio-libs-devel \
   libX11-devel libXext-devel libXrandr-devel libXfixes-devel libXdamage-devel \

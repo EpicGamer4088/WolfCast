@@ -10,6 +10,7 @@ BuildRequires:  cmake
 BuildRequires:  gcc-c++
 BuildRequires:  golang
 BuildRequires:  make
+BuildRequires:  patch
 BuildRequires:  ninja-build
 BuildRequires:  pkgconf-pkg-config
 BuildRequires:  qt6-qtbase-devel

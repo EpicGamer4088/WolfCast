@@ -1,0 +1,59 @@
+--- a/castmirror/core/src/display_capture_wayland.cc
++++ b/castmirror/core/src/display_capture_wayland.cc
+@@ -5,6 +5,7 @@
+ 
+ #if defined(CASTCORE_HAVE_PIPEWIRE)
+ 
++#include <cstdlib>
+ #include <pipewire/pipewire.h>
+ #include <spa/param/video/format-utils.h>
+ #include <spa/param/props.h>
+@@ -381,7 +382,9 @@
+     // types: 1 = Monitor, 2 = Window. The portal shows the compositor's
+     // native picker for the requested kind; for Window the user chooses the
+     // window in the system dialog (the requested_source_.id is ignored).
+-    const uint32_t source_types = PortalSourceTypesFor(requested_source_.kind);
++    const char* virtual_output = std::getenv("WOLFCAST_PORTAL_VIRTUAL");
++    const bool extend = virtual_output && virtual_output[0] == '1';
++    const uint32_t source_types = extend ? 4 : PortalSourceTypesFor(requested_source_.kind);
+     GVariantBuilder select_builder;
+     g_variant_builder_init(&select_builder, G_VARIANT_TYPE("a{sv}"));
+     g_variant_builder_add(&select_builder, "{sv}", "types", g_variant_new_uint32(source_types));
+@@ -389,13 +392,13 @@
+     g_variant_builder_add(&select_builder,
+                           "{sv}",
+                           "persist_mode",
+-                          g_variant_new_uint32(2));  // 2 = Persist until revoked
++                          g_variant_new_uint32(extend ? 0 : 2));
+ 
+     const auto& cfg = ConfigStore::Instance().Get();
+     // Only pass a restore_token when the requested kind matches the kind we
+     // previously persisted a token for. A monitor token won't restore a
+     // window source and vice-versa; mismatched tokens make the portal error.
+-    if (!cfg.portal_restore_token.empty() &&
++    if (!extend && !cfg.portal_restore_token.empty() &&
+         CaptureSourceKindFromString(cfg.last_source_kind) == requested_source_.kind) {
+       g_variant_builder_add(&select_builder,
+                             "{sv}",
+--- a/doubletake/internal/airplay/capture.go
++++ b/doubletake/internal/airplay/capture.go
+@@ -2653,13 +2653,17 @@
+ 	if err != nil {
+ 		return 0, nil, nil, "", err
+ 	}
++	sourceType := uint32(1) // Monitor
++	if os.Getenv("WOLFCAST_PORTAL_VIRTUAL") == "1" {
++		sourceType = 4 // Virtual monitor
++	}
+ 	selectOpts := map[string]dbus.Variant{
+ 		"handle_token": dbus.MakeVariant(selectToken),
+-		"types":        dbus.MakeVariant(uint32(1)), // MONITOR=1, WINDOW=2
++		"types":        dbus.MakeVariant(sourceType),
+ 		"multiple":     dbus.MakeVariant(false),
+ 		"cursor_mode":  dbus.MakeVariant(cursorMode),
+ 	}
+-	if portalVersion >= 4 {
++	if portalVersion >= 4 && sourceType != 4 {
+ 		selectOpts["persist_mode"] = dbus.MakeVariant(uint32(2))
+ 		if restoreToken != "" {
+ 			selectOpts["restore_token"] = dbus.MakeVariant(restoreToken)

@@ -64,6 +64,8 @@ für Ton und AirPlay benötigt.
 In einer Hyprland- oder Sway-Sitzung erstellt **Desktop erweitern** einen zusätzlichen virtuellen
 Monitor. Wähle diesen Monitor im Freigabedialog aus. Beim Beenden entfernt ihn
 WolfCast wieder. Bei AirPlay kann für diesen Modus eine neue Kopplung nötig sein.
+Unter GNOME und KDE Plasma in einer Wayland-Sitzung erstellt das ScreenCast-
+Portal den virtuellen Monitor, sofern das installierte Portal ihn anbietet.
 
 Der Dialog gehört zum Linux-Rechner, nicht zum Cynap. Der angezeigte Cynap-PIN
 gehört zu anderen Verbindungswegen und wird bei Chromecast nicht abgefragt.

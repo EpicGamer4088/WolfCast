@@ -442,6 +442,8 @@ void Backend::start(const QString &address, const QString &pin, bool audio, bool
     QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
     if (!chromecast && !pin.isEmpty()) env.insert("DOUBLETAKE_CODE", pin);
     else env.remove("DOUBLETAKE_CODE");
+    if (m_portalVirtual) env.insert("WOLFCAST_PORTAL_VIRTUAL", "1");
+    else env.remove("WOLFCAST_PORTAL_VIRTUAL");
     if (m_captureSettings && chromecast)
         env.insert("CASTMIRROR_CONFIG_DIR", m_captureSettings->path());
     m_sender.setProcessEnvironment(env);
@@ -453,7 +455,7 @@ void Backend::start(const QString &address, const QString &pin, bool audio, bool
         if (audio) args << "--keep-local-audio";
     } else {
         args = {"-target", target};
-        if (m_captureSettings) args << "-creds" << m_captureSettings->filePath("credentials.json");
+        if (m_captureSettings && !m_portalVirtual) args << "-creds" << m_captureSettings->filePath("credentials.json");
         if (!m_scanCast) {
             for (const QVariant &entry : m_devices) {
                 const auto device = entry.toMap();
@@ -523,6 +525,12 @@ void Backend::stop() {
 
 namespace {
 
+bool virtualPortalDesktop() {
+    const auto desktop = qEnvironmentVariable("XDG_CURRENT_DESKTOP").toLower().split(':');
+    return qEnvironmentVariable("XDG_SESSION_TYPE") == "wayland" &&
+           (desktop.contains("gnome") || desktop.contains("kde") || desktop.contains("plasma"));
+}
+
 bool swaySession() {
     return !qEnvironmentVariableIsEmpty("SWAYSOCK") &&
            !QStandardPaths::findExecutable("swaymsg").isEmpty();
@@ -543,7 +551,7 @@ bool runDisplayCommand(const QString &program, const QStringList &args, QByteArr
 } // namespace
 
 bool Backend::canExtend() const {
-    return swaySession() || (!qEnvironmentVariableIsEmpty("HYPRLAND_INSTANCE_SIGNATURE") &&
+    return virtualPortalDesktop() || swaySession() || (!qEnvironmentVariableIsEmpty("HYPRLAND_INSTANCE_SIGNATURE") &&
                             !QStandardPaths::findExecutable("hyprctl").isEmpty());
 }
 
@@ -590,12 +598,14 @@ void Backend::removeVirtualMonitor() {
             m_log += tr("Virtueller Monitor %1 konnte nicht entfernt werden.\n").arg(m_virtualMonitor);
         m_virtualMonitor.clear();
     }
+    m_portalVirtual = false;
     m_captureSettings.reset();
 }
 
 void Backend::startExtended(const QString &address, const QString &pin, bool audio, bool chromecast) {
     if (streaming()) return;
-    if (!createVirtualMonitor()) {
+    m_portalVirtual = virtualPortalDesktop();
+    if (!m_portalVirtual && !createVirtualMonitor()) {
         m_status = tr("Die Desktop-Sitzung konnte keinen zusätzlichen Monitor erstellen.");
         emit changed();
         return;
@@ -609,7 +619,7 @@ void Backend::startExtended(const QString &address, const QString &pin, bool aud
     }
     start(address, pin, audio, chromecast);
     if (!streaming()) removeVirtualMonitor();
-    else {
+    else if (!m_virtualMonitor.isEmpty()) {
         appendLog(tr("Im Freigabedialog den zusätzlichen Monitor %1 auswählen.\n").arg(m_virtualMonitor));
     }
 }

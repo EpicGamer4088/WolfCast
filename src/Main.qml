@@ -106,13 +106,17 @@ ApplicationWindow {
                     pin.clear()
                 }
             }
-            CheckBox {
-                id: extend
-                visible: backend.canExtend()
-                enabled: !backend.streaming
-                text: qsTr("Desktop erweitern")
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
+                CheckBox {
+                    id: extend
+                    visible: backend.canExtend()
+                    enabled: !backend.streaming
+                    text: qsTr("Desktop erweitern")
+                }
+                CheckBox { id: audio; text: qsTr("Systemton übertragen"); checked: false }
             }
-            CheckBox { id: audio; text: qsTr("Systemton übertragen"); checked: false }
             Label {
                 Layout.fillWidth: true
                 visible: audio.checked
@@ -133,12 +137,13 @@ ApplicationWindow {
                 onClicked: win.toggleTransfer()
             }
             Label { Layout.fillWidth: true; text: backend.status; wrapMode: Text.WordWrap }
-            Button { text: qsTr("Diagnose anzeigen"); onClicked: diagnostics.visible = !diagnostics.visible }
+            Button { text: diagnostics.visible ? qsTr("Diagnose ausblenden") : qsTr("Diagnose anzeigen"); onClicked: diagnostics.visible = !diagnostics.visible }
             ScrollView {
                 id: diagnostics
                 Layout.fillWidth: true
-                Layout.preferredHeight: 130
+                Layout.preferredHeight: Math.max(300, win.height * 0.5)
                 visible: false
+                contentWidth: availableWidth
                 TextArea { text: backend.log; readOnly: true; wrapMode: Text.WrapAnywhere; font.family: "monospace"; font.pixelSize: 11 }
             }
             Label {

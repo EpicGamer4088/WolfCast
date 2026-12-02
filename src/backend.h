@@ -47,6 +47,7 @@ private:
     bool createVirtualMonitor();
     void removeVirtualMonitor();
     QString m_virtualMonitor;
+    bool m_portalVirtual = false;
     bool m_virtualMonitorOnSway = false;
     std::unique_ptr<QTemporaryDir> m_captureSettings;
     QTcpSocket *m_castProbe = nullptr;
