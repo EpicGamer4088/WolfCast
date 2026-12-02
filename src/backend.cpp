@@ -256,10 +256,6 @@ void Backend::scan(bool chromecast, const QString &addressHint, const QString &e
     addHost(addressHint.trimmed());
     addHost(settings.value("lastReceiverIp").toString());
     for (const QString &ip : settings.value("knownReceiverIps").toStringList()) addHost(ip);
-    QFile castConfig(QDir::homePath() + "/.config/castmirror/config.json");
-    if (castConfig.open(QIODevice::ReadOnly))
-        addHost(QJsonDocument::fromJson(castConfig.readAll()).object()
-                    .value("last_device_ip").toString());
 
     for (const QStringList &hosts : extraHosts) {
         for (const QString &ip : hosts) addHost(ip);

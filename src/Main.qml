@@ -70,7 +70,7 @@ ApplicationWindow {
                 id: searchRanges
                 Layout.fillWidth: true
                 text: backend.searchNetworks
-                placeholderText: qsTr("Zusätzliche Suchnetze, z. B. 192.168.39.0/24")
+                placeholderText: qsTr("Zusätzliche Suchnetze (optional, CIDR)")
             }
             Label {
                 Layout.fillWidth: true

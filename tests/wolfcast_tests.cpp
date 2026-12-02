@@ -11,13 +11,13 @@ class WolfCastTests : public QObject {
     Q_OBJECT
 private slots:
     void expandsBoundedIpv4SearchRanges() {
-        const QStringList hosts = Discovery::hostsForSubnet("192.168.39.0/24", 254);
+        const QStringList hosts = Discovery::hostsForSubnet("192.0.2.0/24", 254);
         QCOMPARE(hosts.size(), 254);
-        QCOMPARE(hosts.first(), QString("192.168.39.1"));
-        QCOMPARE(hosts.last(), QString("192.168.39.254"));
-        QCOMPARE(Discovery::hostsForSubnet("192.168.39.248/24", 254).first(), hosts.first());
+        QCOMPARE(hosts.first(), QString("192.0.2.1"));
+        QCOMPARE(hosts.last(), QString("192.0.2.254"));
+        QCOMPARE(Discovery::hostsForSubnet("192.0.2.248/24", 254).first(), hosts.first());
         QCOMPARE(Discovery::hostsForSubnet("10.1.0.0/16", 4096).size(), 0);
-        QCOMPARE(Discovery::hostsForSubnet("192.168.39.0/31", 2).size(), 2);
+        QCOMPARE(Discovery::hostsForSubnet("192.0.2.0/31", 2).size(), 2);
         QVERIFY(Discovery::hostsForSubnet("not-a-subnet", 4096).isEmpty());
     }
     void rejectsUnboundedManualSearch() {
