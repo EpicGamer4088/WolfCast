@@ -40,6 +40,9 @@ Requires:       pipewire-gstreamer
 Requires:       xdg-desktop-portal
 Requires:       qt6-qtwayland
 Requires:       pulseaudio-utils
+Requires:       avahi
+Requires:       avahi-tools
+Requires:       iproute
 
 %description
 WolfCast shares a Linux screen with WolfVision Cynap receivers using Google Cast
@@ -72,6 +75,9 @@ or AirPlay. It includes locally rebuilt CastMirror and Doubletake senders.
 %license /usr/share/licenses/wolfcast/CASTMIRROR-NOTICE
 
 %changelog
+* Wed Dec 02 2026 Tim Platzer <noreply@github.com> - 0.5.2-1
+- Search across local interfaces, routed networks, and saved receiver ranges
+
 * Wed Dec 02 2026 Tim Platzer <noreply@github.com> - 0.5.1-1
 - Follow the desktop accent color on GNOME and Qt desktops
 
