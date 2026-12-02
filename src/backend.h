@@ -4,8 +4,11 @@
 #include <QNetworkAccessManager>
 #include <QVariantList>
 
+class QTcpSocket;
+
 class Backend : public QObject {
     Q_OBJECT
+    Q_PROPERTY(bool awaitingAirPlayCode READ awaitingAirPlayCode NOTIFY changed)
     Q_PROPERTY(QString status READ status NOTIFY changed)
     Q_PROPERTY(QString log READ log NOTIFY changed)
     Q_PROPERTY(bool streaming READ streaming NOTIFY changed)
@@ -17,7 +20,9 @@ public:
     ~Backend() override;
     QString status() const { return m_status; }
     QString log() const { return m_log; }
-    bool streaming() const { return m_sender.state() != QProcess::NotRunning; }
+    bool awaitingAirPlayCode() const { return m_awaitingAirPlayCode; }
+    Q_INVOKABLE void submitAirPlayCode(const QString &code);
+    bool streaming() const { return m_castProbe || m_sender.state() != QProcess::NotRunning; }
     QVariantList devices() const { return m_devices; }
     QString accent() const { return m_accent; }
     QString searchNetworks() const;
@@ -32,9 +37,12 @@ private:
     void appendLog(const QString &value);
     void readAccent();
     QString senderPath() const;
-    void addDevice(const QString &name, const QString &address);
+    void addDevice(const QString &name, const QString &address, int port = 0);
     void startUnicastScan();
     void pumpUnicastScan();
+    QTcpSocket *m_castProbe = nullptr;
+    bool m_airPlay = false;
+    bool m_awaitingAirPlayCode = false;
     QProcess m_sender;
     QProcess m_scan;
     QNetworkAccessManager m_discoveryNet;

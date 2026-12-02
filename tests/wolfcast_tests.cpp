@@ -102,6 +102,23 @@ private slots:
         QVERIFY(!Backend::validPin("123"));
         QVERIFY(!Backend::validPin("1234x"));
     }
+    void sendsAirPlayCodeToRunningSender() {
+        QTemporaryDir dir;
+        QFile script(dir.filePath("sender"));
+        QVERIFY(script.open(QIODevice::WriteOnly));
+        script.write("#!/bin/sh\nprintf 'Enter the PIN shown on the receiver: '\n"
+                     "IFS= read -r code\n[ \"$code\" = 1234 ]\n");
+        script.close();
+        QVERIFY(QFile::setPermissions(script.fileName(), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        qputenv("WOLFCAST_TEST_SENDER", script.fileName().toUtf8());
+        Backend backend;
+        backend.start("192.0.2.10", "", false, false);
+        qunsetenv("WOLFCAST_TEST_SENDER");
+        QTRY_VERIFY(backend.awaitingAirPlayCode());
+        backend.submitAirPlayCode("1234");
+        QTRY_VERIFY(!backend.streaming());
+        QCOMPARE(backend.status(), QString("Übertragung beendet."));
+    }
     void pinDoesNotForcePairSetup() {
         QTemporaryDir dir;
         const QString sender = dir.filePath("sender");

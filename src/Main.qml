@@ -7,15 +7,15 @@ ApplicationWindow {
     id: win
     width: 660; height: 600; minimumWidth: 500; minimumHeight: 500
     visible: true
-    title: qsTr("WolfCast – Cynap Bildschirmübertragung")
+    title: qsTr("WolfCast – Bildschirmübertragung")
     color: "#101114"
     Material.theme: Material.Dark
     Material.accent: backend.accent
     property bool helpVisible: false
 
     Shortcut { sequence: "?"; context: Qt.ApplicationShortcut; onActivated: helpVisible = !helpVisible }
-    Shortcut { sequence: "Q"; context: Qt.ApplicationShortcut; onActivated: Qt.quit() }
-    Shortcut { sequence: "Space"; context: Qt.ApplicationShortcut; onActivated: backend.streaming ? backend.stop() : backend.start(address.text, pin.text, audio.checked, mode.currentIndex === 0) }
+    Shortcut { sequence: "Q"; enabled: !pin.activeFocus && !searchSettings.opened; context: Qt.ApplicationShortcut; onActivated: Qt.quit() }
+    Shortcut { sequence: "Space"; enabled: !pin.activeFocus && !searchSettings.opened; context: Qt.ApplicationShortcut; onActivated: backend.streaming ? backend.stop() : backend.start(address.text, pin.text, audio.checked, mode.currentIndex === 0) }
 
     ScrollView {
         anchors.fill: parent
@@ -27,7 +27,7 @@ ApplicationWindow {
             Label { text: qsTr("WolfCast"); font.pixelSize: 30; font.bold: true; color: backend.accent }
             Label {
                 Layout.fillWidth: true
-                text: qsTr("Bildschirm an einen WolfVision Cynap senden")
+                text: qsTr("Bildschirm über Chromecast oder AirPlay übertragen")
                 wrapMode: Text.WordWrap
                 color: "#b6bac3"
             }
@@ -35,14 +35,14 @@ ApplicationWindow {
             ComboBox {
                 id: mode
                 Layout.fillWidth: true
-                model: [qsTr("Chromecast (Cynap Pure Mini)"), qsTr("AirPlay (alternativ)")]
+                model: [qsTr("Chromecast"), qsTr("AirPlay")]
                 onCurrentIndexChanged: { backend.stop(); if (pin) pin.clear() }
             }
             Label {
                 Layout.fillWidth: true
                 text: mode.currentIndex === 0
                       ? qsTr("Chromecast benötigt am Cynap keine PIN. Ein lokaler Dialog zur Bildschirmauswahl erscheint nur, wenn die Freigabe noch nicht gespeichert ist.")
-                      : qsTr("AirPlay: aktuelle PIN vom Cynap-Bildschirm eingeben. Der Cynap kann diesen Verbindungsweg trotz angezeigter PIN ablehnen.")
+                      : qsTr("Bildschirm und optional Systemton an einen AirPlay-Empfänger übertragen. Wenn der Empfänger einen Code verlangt, kannst du ihn während des Verbindungsaufbaus eingeben.")
                 wrapMode: Text.WordWrap
                 color: "#b6bac3"
             }
@@ -57,7 +57,7 @@ ApplicationWindow {
                     ToolTip.text: qsTr("Suchoptionen")
                     onClicked: searchSettings.open()
                 }
-                Label { Layout.fillWidth: true; text: qsTr("Oder die IP vom Cynap-Bildschirm eingeben"); wrapMode: Text.WordWrap; color: "#a5aab4" }
+                Label { Layout.fillWidth: true; text: qsTr("Oder die Empfängeradresse eingeben"); wrapMode: Text.WordWrap; color: "#a5aab4" }
             }
             Repeater {
                 model: backend.devices
@@ -71,16 +71,34 @@ ApplicationWindow {
             TextField {
                 id: address
                 Layout.fillWidth: true
-                placeholderText: qsTr("IP-Adresse oder Hostname des Cynap")
+                placeholderText: qsTr("IP-Adresse oder Hostname des Empfängers")
                 inputMethodHints: Qt.ImhUrlCharactersOnly
             }
             TextField {
                 id: pin
                 Layout.fillWidth: true
                 visible: mode.currentIndex === 1
-                placeholderText: qsTr("Aktuelle PIN vom Bildschirm (falls AirPlay eine verlangt)")
-                inputMethodHints: Qt.ImhDigitsOnly | Qt.ImhSensitiveData
-                maximumLength: 8
+                placeholderText: backend.awaitingAirPlayCode
+                    ? qsTr("Code oder Passwort des Empfängers")
+                    : qsTr("AirPlay-PIN (optional, falls bereits angezeigt)")
+                echoMode: TextInput.Password
+                inputMethodHints: Qt.ImhSensitiveData
+                onAccepted: {
+                    if (backend.awaitingAirPlayCode && text.length > 0) {
+                        backend.submitAirPlayCode(text)
+                        clear()
+                    }
+                }
+            }
+            Button {
+                Layout.fillWidth: true
+                visible: backend.awaitingAirPlayCode
+                enabled: pin.text.length > 0
+                text: qsTr("AirPlay-Code senden")
+                onClicked: {
+                    backend.submitAirPlayCode(pin.text)
+                    pin.clear()
+                }
             }
             CheckBox { id: audio; text: qsTr("Systemton übertragen"); checked: false }
             Label {

@@ -19,6 +19,8 @@
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTimer>
+#include <QTcpSocket>
+#include <QNetworkProxy>
 #include <QPalette>
 
 namespace {
@@ -49,7 +51,7 @@ QString gnomeAccent() {
 } // namespace
 
 Backend::Backend(QObject *parent) : QObject(parent) {
-    m_status = tr("Bereit. Cynap und Rechner müssen im selben Netzwerk sein.");
+    m_status = tr("Bereit. Wähle die Übertragungsart und einen erreichbaren Empfänger.");
     readAccent();
     auto *watcher = new QFileSystemWatcher(this);
     const QString dir = QDir::homePath() + "/.local/state/omarchy/current/theme";
@@ -88,7 +90,11 @@ Backend::Backend(QObject *parent) : QObject(parent) {
         emit changed();
     });
     connect(&m_sender, &QProcess::finished, this, [this](int code, QProcess::ExitStatus) {
-        m_status = code == 0 ? tr("Übertragung beendet.")
+        m_awaitingAirPlayCode = false;
+        const bool castConnectionFailed = !m_airPlay && m_log.contains("TCP connection to");
+        m_status = code != 0 && castConnectionFailed
+            ? tr("Chromecast-Verbindung zum Empfänger fehlgeschlagen (TCP 8009). Siehe Diagnose.")
+            : code == 0 ? tr("Übertragung beendet.")
                              : tr("Verbindung fehlgeschlagen (Code %1). Siehe Diagnose.").arg(code);
         emit changed();
     });
@@ -100,7 +106,7 @@ Backend::Backend(QObject *parent) : QObject(parent) {
             if (parts.size() < 9 || parts[4] != (m_scanCast ? "_googlecast._tcp" : "_airplay._tcp")) continue;
             const QString ip = parts[7];
             if (!validAddress(ip)) continue;
-            addDevice(parts[3], ip);
+            addDevice(parts[3], ip, parts[8].toInt());
         }
         startUnicastScan();
     });
@@ -172,6 +178,12 @@ void Backend::appendLog(const QString &value) {
     static const QRegularExpression ansi("\\x1b\\[[0-9;]*[A-Za-z]");
     const QString clean = QString(value).remove(ansi);
     m_log += clean;
+    if (m_airPlay && QRegularExpression(
+            "Enter the (?:PIN shown|receiver.s (?:configured|pairing) password|code shown)[^\\r\\n]*: $")
+            .match(m_log).hasMatch()) {
+        m_awaitingAirPlayCode = true;
+        m_status = tr("AirPlay wartet auf den Code oder das Passwort des Empfängers.");
+    }
     if (m_log.size() > 16000) m_log = m_log.right(16000);
     if (clean.contains("screen capture started", Qt::CaseInsensitive) || clean.contains("Streaming. Press")) {
         m_status = m_audioSilent ? tr("Übertragung läuft. Lokale Standardausgabe ist stumm oder auf 0 %; kein Ton.")
@@ -191,10 +203,10 @@ void Backend::appendLog(const QString &value) {
     emit changed();
 }
 
-void Backend::addDevice(const QString &name, const QString &address) {
+void Backend::addDevice(const QString &name, const QString &address, int port) {
     for (const auto &item : m_devices)
         if (item.toMap().value("address").toString() == address) return;
-    m_devices.append(QVariantMap{{"name", name}, {"address", address}});
+    m_devices.append(QVariantMap{{"name", name}, {"address", address}, {"port", port}});
     if (!streaming())
         m_status = tr("%1 Gerät(e) gefunden. Suche: %2/%3 Adressen …")
                        .arg(m_devices.size()).arg(m_scanIndex).arg(m_scanHosts.size());
@@ -397,6 +409,8 @@ void Backend::start(const QString &address, const QString &pin, bool audio, bool
     const QString sender = chromecast ? castSenderPath() : senderPath();
     if (sender.isEmpty()) { m_status = tr("Übertragungssender fehlt. Bitte Installationsanleitung lesen."); emit changed(); return; }
     m_log.clear();
+    m_airPlay = !chromecast;
+    m_awaitingAirPlayCode = false;
     m_targetAddress = target;
     m_audioSilent = false;
     if (audio) {
@@ -432,16 +446,67 @@ void Backend::start(const QString &address, const QString &pin, bool audio, bool
         args << (audio ? "--audio" : "--no-audio");
         if (audio) args << "--keep-local-audio";
     } else {
-        args = {"-target", target, "-resolution", "1920x1080", "-video-codec", "h264"};
+        args = {"-target", target};
+        if (!m_scanCast) {
+            for (const QVariant &entry : m_devices) {
+                const auto device = entry.toMap();
+                const int port = device.value("port").toInt();
+                if (device.value("address").toString() == target && port > 0 && port <= 65535) {
+                    args << "-port" << QString::number(port);
+                    break;
+                }
+            }
+        }
         if (!audio) args << "-no-audio";
     }
     m_sender.setArguments(args);
-    m_sender.start();
-    // Never let an unattended child wait indefinitely for a terminal PIN prompt.
-    m_sender.closeWriteChannel();
+    if (!chromecast || !qEnvironmentVariableIsEmpty("WOLFCAST_TEST_CAST_SENDER")) {
+        m_sender.start();
+        return;
+    }
+
+    auto *probe = new QTcpSocket(this);
+    m_castProbe = probe;
+    probe->setProxy(QNetworkProxy::NoProxy);
+    const auto fail = [this, probe](const QString &reason) {
+        if (m_castProbe != probe) return;
+        m_castProbe = nullptr;
+        probe->abort();
+        probe->deleteLater();
+        m_status = tr("Chromecast unter %1 auf TCP-Port 8009 nicht erreichbar.").arg(m_targetAddress);
+        appendLog(m_status + " " + reason + "\n");
+    };
+    connect(probe, &QTcpSocket::errorOccurred, this, [probe, fail] { fail(probe->errorString()); });
+    connect(probe, &QTcpSocket::connected, this, [this, probe] {
+        m_castProbe = nullptr;
+        probe->disconnectFromHost();
+        probe->deleteLater();
+        m_sender.start();
+    });
+    QTimer::singleShot(3000, probe, [this, fail] { fail(tr("Zeitüberschreitung.")); });
+    m_status = tr("Prüfe Chromecast-Verbindung …");
+    emit changed();
+    probe->connectToHost(target, 8009);
+}
+
+void Backend::submitAirPlayCode(const QString &code) {
+    if (!m_awaitingAirPlayCode || code.isEmpty() || code.contains('\n') || code.contains('\r')) return;
+    m_awaitingAirPlayCode = false;
+    m_sender.write(code.toUtf8() + '\n');
+    m_status = tr("AirPlay-Kopplung läuft …");
+    emit changed();
 }
 
 void Backend::stop() {
+    if (m_castProbe) {
+        auto *probe = m_castProbe;
+        m_castProbe = nullptr;
+        probe->abort();
+        probe->deleteLater();
+        m_status = tr("Verbindungsaufbau abgebrochen.");
+        emit changed();
+        return;
+    }
     if (!streaming()) return;
     m_sender.terminate();
     if (!m_sender.waitForFinished(2000)) { m_sender.kill(); m_sender.waitForFinished(1000); }

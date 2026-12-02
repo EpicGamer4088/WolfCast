@@ -2,13 +2,11 @@
 
 ![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue)
 
-WolfCast ist eine Linux-App, die den Bildschirm über Chromecast
-an einen WolfVision Cynap sendet. Die Windows-EXE `vSolutionCast.exe` verwendet laut
-WolfVision ein eigenes, nicht dokumentiertes Übertragungsprotokoll. WolfCast
-verwendet deshalb **Chromecast**. AirPlay ist als alternative Option vorhanden;
-der Cynap Pure Mini lehnte bei einem konkreten Test jedoch dessen Kopplung ab.
-Funktionen wie Windows-Treiber, virtueller Zweitmonitor, Touchback und proprietäre
-vSolution-Cast-Steuerbefehle sind hier nicht implementiert.
+WolfCast spiegelt den Linux-Bildschirm mit optionalem Systemton über
+Chromecast oder AirPlay. Als Ziele kommen WolfVision Cynap, Apple TV und
+andere Empfänger infrage, die Bildschirmspiegelung über eines dieser
+Protokolle anbieten. Die Kompatibilität hängt vom Empfänger und seiner
+Firmware ab. Miracast wird derzeit nicht unterstützt.
 
 Ein Cynap Pure Mini wurde über TCP erreicht und seine Chromecast-
 Geräteidentität mit Googles Cast-Zertifikatskette erfolgreich geprüft. Die
@@ -52,14 +50,16 @@ für Ton und AirPlay benötigt.
 
 ## Benutzung
 
-1. Mit dem Netzwerk des Cynap verbinden und **Chromecast** auswählen.
-2. **Geräte suchen** drücken oder die IP-Adresse vom Cynap-Bildschirm eingeben.
+1. Mit dem Netzwerk des Empfängers verbinden und **Chromecast** oder **AirPlay** auswählen.
+2. **Geräte suchen** drücken oder die IP-Adresse des Empfängers eingeben.
    Bei einem getrennten Netz können über das Zahnrad neben der Suche zusätzliche
    Suchnetze wie `192.168.50.0/24` gespeichert werden. Das Feld ist anfangs leer;
    mehrere Bereiche mit Komma trennen.
 3. **Bildschirm übertragen** drücken und bei Bedarf den Bildschirm im lokalen
    Wayland-Freigabedialog auswählen. Wenn die Freigabe gespeichert wurde,
-   erscheint kein Dialog. Mit **Übertragung stoppen** beenden.
+   erscheint kein Dialog. Wenn AirPlay einen Code oder ein Passwort anfordert,
+   dieses eingeben und **AirPlay-Code senden** wählen. Mit **Übertragung stoppen**
+   beenden.
 
 Der Dialog gehört zum Linux-Rechner, nicht zum Cynap. Der angezeigte Cynap-PIN
 gehört zu anderen Verbindungswegen und wird bei Chromecast nicht abgefragt.
