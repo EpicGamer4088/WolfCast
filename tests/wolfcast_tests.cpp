@@ -1,11 +1,59 @@
 #include <QtTest>
 #include <QFile>
+#include <QDir>
+#include <QGuiApplication>
+#include <QPalette>
 #include <QTemporaryDir>
 #include "backend.h"
 
 class WolfCastTests : public QObject {
     Q_OBJECT
 private slots:
+    void followsGnomeAccent() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QByteArray oldHome = qgetenv("HOME");
+        const QByteArray oldDesktop = qgetenv("XDG_CURRENT_DESKTOP");
+        const QByteArray oldPath = qgetenv("PATH");
+        QFile accentFile(dir.filePath("accent"));
+        QVERIFY(accentFile.open(QIODevice::WriteOnly));
+        accentFile.write("'pink'\n");
+        accentFile.close();
+        QFile script(dir.filePath("gsettings"));
+        QVERIFY(script.open(QIODevice::WriteOnly));
+        script.write("#!/bin/sh\n"
+                     "if [ \"$1\" = get ]; then cat \"$HOME/accent\"; exit; fi\n"
+                     "sleep 0.2\n"
+                     "printf \"'purple'\\n\" > \"$HOME/accent\"\n"
+                     "printf \"accent-color: 'purple'\\n\"\n");
+        script.close();
+        QVERIFY(QFile::setPermissions(script.fileName(), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        qputenv("HOME", dir.path().toUtf8());
+        qputenv("XDG_CURRENT_DESKTOP", "GNOME");
+        qputenv("PATH", dir.path().toUtf8() + ':' + oldPath);
+        {
+            Backend backend;
+            QCOMPARE(backend.accent(), QString("#d56199"));
+            QTRY_COMPARE(backend.accent(), QString("#9141ac"));
+        }
+        qputenv("HOME", oldHome);
+        qputenv("XDG_CURRENT_DESKTOP", oldDesktop);
+        qputenv("PATH", oldPath);
+    }
+    void usesDesktopPaletteWithoutGnome() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QByteArray oldHome = qgetenv("HOME");
+        const QByteArray oldDesktop = qgetenv("XDG_CURRENT_DESKTOP");
+        qputenv("HOME", dir.path().toUtf8());
+        qputenv("XDG_CURRENT_DESKTOP", "KDE");
+        {
+            Backend backend;
+            QCOMPARE(backend.accent(), QGuiApplication::palette().color(QPalette::Highlight).name());
+        }
+        qputenv("HOME", oldHome);
+        qputenv("XDG_CURRENT_DESKTOP", oldDesktop);
+    }
     void acceptsReceiverAddresses() {
         QVERIFY(Backend::validAddress("192.168.1.42"));
         QVERIFY(Backend::validAddress("cynap.local"));

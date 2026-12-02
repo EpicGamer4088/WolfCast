@@ -25,6 +25,7 @@ public:
     static bool validAddress(const QString &address);
     static bool validPin(const QString &pin);
 private:
+    bool eventFilter(QObject *watched, QEvent *event) override;
     void appendLog(const QString &value);
     void readAccent();
     QString senderPath() const;
@@ -46,7 +47,8 @@ private:
     QVariantList m_devices;
     QString m_status;
     QString m_log;
-    QString m_accent = "#FFD60A";
+    QString m_accent;
+    QProcess m_accentMonitor;
 signals:
     void changed();
 };

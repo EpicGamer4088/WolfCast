@@ -1,9 +1,11 @@
 #include "backend.h"
 #include <QCoreApplication>
 #include <QDir>
+#include <QEvent>
 #include <QFile>
 #include <QFileInfo>
 #include <QFileSystemWatcher>
+#include <QGuiApplication>
 #include <QHostAddress>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -14,17 +16,58 @@
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTimer>
+#include <QPalette>
+
+namespace {
+
+bool isGnomeDesktop() {
+    return qEnvironmentVariable("XDG_CURRENT_DESKTOP").contains("GNOME", Qt::CaseInsensitive);
+}
+
+QString gnomeAccent() {
+    if (!isGnomeDesktop()) return {};
+    const QString gsettings = QStandardPaths::findExecutable("gsettings");
+    if (gsettings.isEmpty()) return {};
+
+    QProcess process;
+    process.start(gsettings, {"get", "org.gnome.desktop.interface", "accent-color"});
+    if (!process.waitForFinished(1000) || process.exitStatus() != QProcess::NormalExit ||
+        process.exitCode() != 0) return {};
+
+    const QString name = QString::fromUtf8(process.readAllStandardOutput()).trimmed().remove('\'');
+    static const QHash<QString, QString> colors = {
+        {"blue", "#3584e4"}, {"teal", "#2190a4"}, {"green", "#3a944a"},
+        {"yellow", "#c88800"}, {"orange", "#ed5b00"}, {"red", "#e62d42"},
+        {"pink", "#d56199"}, {"purple", "#9141ac"}, {"slate", "#6f8396"}
+    };
+    return colors.value(name);
+}
+
+} // namespace
 
 Backend::Backend(QObject *parent) : QObject(parent) {
     m_status = tr("Bereit. Cynap und Rechner müssen im selben Netzwerk sein.");
     readAccent();
     auto *watcher = new QFileSystemWatcher(this);
     const QString dir = QDir::homePath() + "/.local/state/omarchy/current/theme";
+    const QString colors = dir + "/colors.toml";
     if (QFileInfo::exists(dir)) watcher->addPath(dir);
-    connect(watcher, &QFileSystemWatcher::directoryChanged, this, [this, watcher, dir] {
+    if (QFileInfo::exists(colors)) watcher->addPath(colors);
+    auto refreshTheme = [this, watcher, dir, colors] {
         readAccent();
         if (QFileInfo::exists(dir) && !watcher->directories().contains(dir)) watcher->addPath(dir);
-    });
+        if (QFileInfo::exists(colors) && !watcher->files().contains(colors)) watcher->addPath(colors);
+    };
+    connect(watcher, &QFileSystemWatcher::directoryChanged, this, refreshTheme);
+    connect(watcher, &QFileSystemWatcher::fileChanged, this, refreshTheme);
+    qGuiApp->installEventFilter(this);
+    if (isGnomeDesktop() && !QStandardPaths::findExecutable("gsettings").isEmpty()) {
+        connect(&m_accentMonitor, &QProcess::readyReadStandardOutput, this, [this] {
+            m_accentMonitor.readAllStandardOutput();
+            readAccent();
+        });
+        m_accentMonitor.start("gsettings", {"monitor", "org.gnome.desktop.interface", "accent-color"});
+    }
     connect(&m_sender, &QProcess::readyReadStandardError, this, [this] {
         appendLog(QString::fromUtf8(m_sender.readAllStandardError()));
     });
@@ -64,8 +107,18 @@ Backend::Backend(QObject *parent) : QObject(parent) {
 }
 
 Backend::~Backend() {
+    qGuiApp->removeEventFilter(this);
     stop();
     if (m_scan.state() != QProcess::NotRunning) { m_scan.kill(); m_scan.waitForFinished(1000); }
+    if (m_accentMonitor.state() != QProcess::NotRunning) {
+        m_accentMonitor.kill();
+        m_accentMonitor.waitForFinished(1000);
+    }
+}
+
+bool Backend::eventFilter(QObject *watched, QEvent *event) {
+    if (watched == qGuiApp && event->type() == QEvent::ApplicationPaletteChange) readAccent();
+    return QObject::eventFilter(watched, event);
 }
 
 bool Backend::validAddress(const QString &address) {
@@ -102,10 +155,14 @@ static QString castSenderPath() {
 
 void Backend::readAccent() {
     QFile f(QDir::homePath() + "/.local/state/omarchy/current/theme/colors.toml");
-    if (!f.open(QIODevice::ReadOnly)) return;
-    const QRegularExpression re("^\\s*accent\\s*=\\s*[\"'](#[0-9a-fA-F]{6})[\"']", QRegularExpression::MultilineOption);
-    const auto match = re.match(QString::fromUtf8(f.readAll()));
-    if (match.hasMatch() && match.captured(1) != m_accent) { m_accent = match.captured(1); emit changed(); }
+    QString accent;
+    if (f.open(QIODevice::ReadOnly)) {
+        const QRegularExpression re("^\\s*accent\\s*=\\s*[\"'](#[0-9a-fA-F]{6})[\"']", QRegularExpression::MultilineOption);
+        accent = re.match(QString::fromUtf8(f.readAll())).captured(1);
+    }
+    if (accent.isEmpty()) accent = gnomeAccent();
+    if (accent.isEmpty()) accent = QGuiApplication::palette().color(QPalette::Highlight).name();
+    if (accent != m_accent) { m_accent = accent; emit changed(); }
 }
 
 void Backend::appendLog(const QString &value) {
