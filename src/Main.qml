@@ -48,7 +48,15 @@ ApplicationWindow {
             }
             RowLayout {
                 Layout.fillWidth: true
-                Button { text: qsTr("Geräte suchen"); onClicked: backend.scan(mode.currentIndex === 0, address.text, searchRanges.text) }
+                Button { text: qsTr("Geräte suchen"); onClicked: backend.scan(mode.currentIndex === 0, address.text, backend.searchNetworks) }
+                ToolButton {
+                    text: "⚙"
+                    font.pixelSize: 20
+                    Accessible.name: qsTr("Suchoptionen")
+                    ToolTip.visible: hovered
+                    ToolTip.text: qsTr("Suchoptionen")
+                    onClicked: searchSettings.open()
+                }
                 Label { Layout.fillWidth: true; text: qsTr("Oder die IP vom Cynap-Bildschirm eingeben"); wrapMode: Text.WordWrap; color: "#a5aab4" }
             }
             Repeater {
@@ -65,18 +73,6 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 placeholderText: qsTr("IP-Adresse oder Hostname des Cynap")
                 inputMethodHints: Qt.ImhUrlCharactersOnly
-            }
-            TextField {
-                id: searchRanges
-                Layout.fillWidth: true
-                text: backend.searchNetworks
-                placeholderText: qsTr("Zusätzliche Suchnetze (optional, CIDR)")
-            }
-            Label {
-                Layout.fillWidth: true
-                text: qsTr("WolfCast sucht automatisch in lokalen und bekannten Netzen. Weitere Netze mit Komma trennen.")
-                wrapMode: Text.WordWrap
-                color: "#a5aab4"
             }
             TextField {
                 id: pin
@@ -120,6 +116,66 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 text: qsTr("Tastatur: Leertaste Start/Stopp · ? Hilfe · Q Beenden")
                 wrapMode: Text.WordWrap
+            }
+        }
+    }
+
+    Popup {
+        id: searchSettings
+        parent: win.contentItem
+        x: (win.width - width) / 2
+        y: (win.height - height) / 2
+        width: Math.min(win.width - 40, 480)
+        modal: true
+        focus: true
+        padding: 20
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        onOpened: {
+            networkInput.text = backend.searchNetworks
+            settingsError.text = ""
+            networkInput.forceActiveFocus()
+        }
+        ColumnLayout {
+            width: parent.width
+            spacing: 12
+            Label { text: qsTr("Suchoptionen"); font.pixelSize: 20; font.bold: true }
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Zusätzliche IPv4-Suchnetze (optional)")
+                wrapMode: Text.WordWrap
+            }
+            TextField {
+                id: networkInput
+                Layout.fillWidth: true
+                placeholderText: qsTr("z. B. 192.168.50.0/24")
+                onTextChanged: settingsError.text = ""
+            }
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Leer lassen für die automatische Suche. Mehrere Bereiche mit Komma trennen.")
+                wrapMode: Text.WordWrap
+                color: "#a5aab4"
+            }
+            Label {
+                id: settingsError
+                Layout.fillWidth: true
+                visible: text.length > 0
+                wrapMode: Text.WordWrap
+                color: "#ff888c"
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Button { text: qsTr("Leeren"); onClicked: networkInput.clear() }
+                Item { Layout.fillWidth: true }
+                Button { text: qsTr("Abbrechen"); onClicked: searchSettings.close() }
+                Button {
+                    text: qsTr("Speichern")
+                    highlighted: true
+                    onClicked: {
+                        if (backend.saveSearchNetworks(networkInput.text)) searchSettings.close()
+                        else settingsError.text = backend.status
+                    }
+                }
             }
         }
     }

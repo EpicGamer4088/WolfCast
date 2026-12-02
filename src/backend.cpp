@@ -205,6 +205,24 @@ QString Backend::searchNetworks() const {
     return QSettings("WolfCast", "WolfCast").value("searchNetworks").toString();
 }
 
+bool Backend::saveSearchNetworks(const QString &networks) {
+    const QStringList ranges = networks.split(QRegularExpression("[,;\\s]+"), Qt::SkipEmptyParts);
+    int total = 0;
+    for (const QString &range : ranges) {
+        const QStringList hosts = Discovery::hostsForSubnet(range, 4096);
+        if (hosts.isEmpty() || total + hosts.size() > 8192) {
+            m_status = tr("Ungültiger oder zu großer Suchbereich: %1. Bitte IPv4-Netze bis /20 angeben.").arg(range);
+            emit changed();
+            return false;
+        }
+        total += hosts.size();
+    }
+    QSettings("WolfCast", "WolfCast").setValue("searchNetworks", networks.trimmed());
+    m_status = tr("Suchbereiche gespeichert.");
+    emit changed();
+    return true;
+}
+
 void Backend::scan(bool chromecast, const QString &addressHint, const QString &extraNetworks) {
     if (m_scanInProgress) return;
     m_scanInProgress = true;
@@ -233,7 +251,6 @@ void Backend::scan(bool chromecast, const QString &addressHint, const QString &e
     }
 
     QSettings settings("WolfCast", "WolfCast");
-    settings.setValue("searchNetworks", extraNetworks.trimmed());
     QSet<QString> seen;
     auto addHost = [this, &seen](const QString &ip) {
         const QHostAddress address(ip);

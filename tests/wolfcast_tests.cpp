@@ -10,6 +10,24 @@
 class WolfCastTests : public QObject {
     Q_OBJECT
 private slots:
+    void savesOptionalSearchNetworks() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QByteArray oldConfigHome = qgetenv("XDG_CONFIG_HOME");
+        qputenv("XDG_CONFIG_HOME", dir.path().toUtf8());
+        {
+            Backend backend;
+            QCOMPARE(backend.searchNetworks(), QString());
+            QVERIFY(backend.saveSearchNetworks("192.0.2.0/24, 198.51.100.0/24"));
+            QCOMPARE(backend.searchNetworks(), QString("192.0.2.0/24, 198.51.100.0/24"));
+            QVERIFY(!backend.saveSearchNetworks("10.0.0.0/8"));
+            QCOMPARE(backend.searchNetworks(), QString("192.0.2.0/24, 198.51.100.0/24"));
+            QVERIFY(backend.saveSearchNetworks(""));
+            QCOMPARE(backend.searchNetworks(), QString());
+        }
+        if (oldConfigHome.isNull()) qunsetenv("XDG_CONFIG_HOME");
+        else qputenv("XDG_CONFIG_HOME", oldConfigHome);
+    }
     void expandsBoundedIpv4SearchRanges() {
         const QStringList hosts = Discovery::hostsForSubnet("192.0.2.0/24", 254);
         QCOMPARE(hosts.size(), 254);

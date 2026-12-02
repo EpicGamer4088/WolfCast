@@ -11,7 +11,7 @@ class Backend : public QObject {
     Q_PROPERTY(bool streaming READ streaming NOTIFY changed)
     Q_PROPERTY(QVariantList devices READ devices NOTIFY changed)
     Q_PROPERTY(QString accent READ accent NOTIFY changed)
-    Q_PROPERTY(QString searchNetworks READ searchNetworks CONSTANT)
+    Q_PROPERTY(QString searchNetworks READ searchNetworks NOTIFY changed)
 public:
     explicit Backend(QObject *parent = nullptr);
     ~Backend() override;
@@ -21,6 +21,7 @@ public:
     QVariantList devices() const { return m_devices; }
     QString accent() const { return m_accent; }
     QString searchNetworks() const;
+    Q_INVOKABLE bool saveSearchNetworks(const QString &networks);
     Q_INVOKABLE void scan(bool chromecast, const QString &addressHint, const QString &extraNetworks);
     Q_INVOKABLE void start(const QString &address, const QString &pin, bool audio, bool chromecast);
     Q_INVOKABLE void stop();

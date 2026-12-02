@@ -54,8 +54,9 @@ für Ton und AirPlay benötigt.
 
 1. Mit dem Netzwerk des Cynap verbinden und **Chromecast** auswählen.
 2. **Geräte suchen** drücken oder die IP-Adresse vom Cynap-Bildschirm eingeben.
-   Bei einem getrennten Netz kann unter **Zusätzliche Suchnetze** ein Bereich
-   wie `192.168.50.0/24` eingetragen werden. Mehrere Bereiche mit Komma trennen.
+   Bei einem getrennten Netz können über das Zahnrad neben der Suche zusätzliche
+   Suchnetze wie `192.168.50.0/24` gespeichert werden. Das Feld ist anfangs leer;
+   mehrere Bereiche mit Komma trennen.
 3. **Bildschirm übertragen** drücken und bei Bedarf den Bildschirm im lokalen
    Wayland-Freigabedialog auswählen. Wenn die Freigabe gespeichert wurde,
    erscheint kein Dialog. Mit **Übertragung stoppen** beenden.
