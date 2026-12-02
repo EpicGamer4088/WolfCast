@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+VERSION="$(cat /src/VERSION)"
 cat > /etc/yum.repos.d/wolfcast-build.repo <<'EOF'
 [wolfcast-base]
 name=Fedora 42 archive
@@ -25,6 +26,11 @@ dnf -y --disablerepo='*' --enablerepo=wolfcast-base,wolfcast-updates \
   gstreamer1-plugins-base-devel
 mkdir -p /tmp/rpmbuild/BUILD /tmp/rpmbuild/BUILDROOT /tmp/rpmbuild/RPMS \
   /tmp/rpmbuild/SOURCES /tmp/rpmbuild/SPECS /tmp/rpmbuild/SRPMS
-cp /src/build/package-source/wolfcast-0.5.0.tar.gz /tmp/rpmbuild/SOURCES/
-rpmbuild -bb --define '_topdir /tmp/rpmbuild' /src/packaging/fedora/wolfcast.spec
-cp /tmp/rpmbuild/RPMS/x86_64/wolfcast-0.5.0-1.fc42.x86_64.rpm /src/release/
+cp "/src/build/package-source/wolfcast-$VERSION.tar.gz" /tmp/rpmbuild/SOURCES/
+rpmbuild -bb --define '_topdir /tmp/rpmbuild' \
+  --define "wolfcast_version $VERSION" /src/packaging/fedora/wolfcast.spec
+cp "/tmp/rpmbuild/RPMS/x86_64/wolfcast-$VERSION-1.fc42.x86_64.rpm" /src/release/
+if [ -n "${WOLFCAST_HOST_UID:-}" ]; then
+  chown "$WOLFCAST_HOST_UID:$WOLFCAST_HOST_GID" \
+    "/src/release/wolfcast-$VERSION-1.fc42.x86_64.rpm"
+fi

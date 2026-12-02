@@ -2,7 +2,7 @@
 set -eu
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)"
 ARCH="$(dpkg --print-architecture)"
-VERSION=0.5.0
+VERSION="$(cat "$ROOT/VERSION")"
 STAGE="$ROOT/build/deb-stage"
 rm -rf "$STAGE"
 "$ROOT/bin/build-all"

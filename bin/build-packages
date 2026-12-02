@@ -1,34 +1,66 @@
 #!/bin/sh
 set -eu
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
-VERSION=0.5.0
-case "${1:-all}" in
-  fedora|debian|all) ;;
-  *) echo 'Usage: build-packages [fedora|debian|all]' >&2; exit 2 ;;
+VERSION="$(cat "$ROOT/VERSION")"
+MODE="${1:-all}"
+case "$MODE" in
+  arch|fedora|debian|all) ;;
+  *) echo 'Usage: build-packages [arch|fedora|debian|all]' >&2; exit 2 ;;
 esac
-mkdir -p "$ROOT/release" "$ROOT/build/package-source"
-tar -C "$ROOT" --exclude=.git --exclude=build --exclude=release --exclude=pkgbuild/pkg --exclude=pkgbuild/src \
-    --transform="s,^,wolfcast-$VERSION/," -czf "$ROOT/build/package-source/wolfcast-$VERSION.tar.gz" .
 
-case "${1:-all}" in
+if [ -n "${WOLFCAST_CONTAINER_ENGINE:-}" ]; then
+  ENGINE="$WOLFCAST_CONTAINER_ENGINE"
+elif command -v podman >/dev/null 2>&1; then
+  ENGINE=podman
+elif command -v docker >/dev/null 2>&1; then
+  ENGINE=docker
+else
+  echo 'Podman oder Docker wird zum Paketbau benötigt.' >&2
+  exit 1
+fi
+
+run_container() {
+  if [ "${ENGINE##*/}" = docker ]; then
+    "$ENGINE" run --rm -e "WOLFCAST_HOST_UID=$(id -u)" \
+      -e "WOLFCAST_HOST_GID=$(id -g)" -v "$ROOT":/src:z "$@"
+  else
+    "$ENGINE" run --rm -v "$ROOT":/src:z "$@"
+  fi
+}
+
+(cd "$ROOT/vendor/sources" && sha256sum -c SHA256SUMS)
+mkdir -p "$ROOT/release" "$ROOT/build/package-source"
+tar -C "$ROOT" --exclude=.git --exclude=build --exclude=release \
+  --exclude=pkgbuild/pkg --exclude=pkgbuild/src --exclude='*.pkg.tar.*' \
+  --transform="s,^,wolfcast-$VERSION/," \
+  -czf "$ROOT/build/package-source/wolfcast-$VERSION.tar.gz" .
+
+case "$MODE" in
+  arch|all)
+    run_container docker.io/library/archlinux:latest /src/packaging/arch/build-container
+    ;;
+esac
+case "$MODE" in
   fedora|all)
-    podman run --rm -v "$ROOT":/src:z registry.fedoraproject.org/fedora:42 \
-      /src/packaging/fedora/build-container
+    run_container registry.fedoraproject.org/fedora:42 /src/packaging/fedora/build-container
     ;;
 esac
-case "${1:-all}" in
+case "$MODE" in
   debian|all)
-    podman run --rm -v "$ROOT":/src:z docker.io/library/debian:trixie sh -ec '
-      apt-get update
-      DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-        ca-certificates cmake ninja-build g++ make golang-go pkg-config qt6-base-dev \
-        qt6-declarative-dev libprotobuf-dev protobuf-compiler libssl-dev libopus-dev \
-        libavcodec-dev libswscale-dev libavutil-dev libpipewire-0.3-dev libpulse-dev \
-        libx11-dev libxext-dev libxrandr-dev libxfixes-dev libxdamage-dev \
-        libxcomposite-dev libglib2.0-dev nlohmann-json3-dev \
-        libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev dpkg-dev
-      cd /src
-      ./packaging/debian/build-deb
-    '
+    run_container docker.io/library/debian:trixie /src/packaging/debian/build-container
     ;;
 esac
+
+ARCH_PACKAGE="wolfcast-$VERSION-1-x86_64.pkg.tar.zst"
+FEDORA_PACKAGE="wolfcast-$VERSION-1.fc42.x86_64.rpm"
+DEBIAN_PACKAGE="wolfcast_${VERSION}-1_amd64_debian13.deb"
+(cd "$ROOT/release" &&
+  {
+    for package in "$ARCH_PACKAGE" "$FEDORA_PACKAGE" "$DEBIAN_PACKAGE"; do
+      if [ "$MODE" = all ]; then test -s "$package"; fi
+      if [ -s "$package" ]; then sha256sum "$package"; fi
+    done
+  } > SHA256SUMS.tmp &&
+  mv SHA256SUMS.tmp SHA256SUMS &&
+  sha256sum -c SHA256SUMS)
+echo "Fertige Pakete und Prüfsummen: $ROOT/release"

@@ -1,11 +1,11 @@
 pkgname=wolfcast
-pkgver=0.5.0
+pkgver=$(cat "$startdir/../VERSION")
 pkgrel=1
 pkgdesc='Chromecast and AirPlay screen sharing to WolfVision Cynap'
 arch=('x86_64')
 license=('PolyForm-Noncommercial-1.0.0' 'LGPL-3.0-or-later' 'Apache-2.0')
 depends=('qt6-base' 'qt6-declarative' 'qt6-wayland' 'gstreamer' 'gst-plugins-base' 'gst-plugins-good' 'gst-plugins-bad' 'gst-plugins-ugly' 'gst-plugin-pipewire' 'avahi' 'xdg-desktop-portal' 'xdg-desktop-portal-hyprland' 'protobuf' 'openssl' 'opus' 'ffmpeg' 'pipewire' 'libpulse')
-makedepends=('gcc' 'make' 'cmake' 'ninja' 'go' 'qt6-base' 'qt6-declarative' 'protobuf' 'openssl' 'opus' 'ffmpeg' 'pipewire' 'libpulse' 'libx11' 'libxext' 'libxrandr' 'libxfixes' 'libxdamage' 'libxcomposite' 'pkgconf' 'nlohmann-json')
+makedepends=('gcc' 'make' 'cmake' 'ninja' 'go' 'qt6-base' 'qt6-declarative' 'protobuf' 'openssl' 'opus' 'ffmpeg' 'pipewire' 'libpulse' 'libx11' 'libxext' 'libxrandr' 'libxfixes' 'libxdamage' 'libxcomposite' 'pkgconf' 'nlohmann-json' 'fakeroot')
 options=('!debug')
 source=()
 sha256sums=()

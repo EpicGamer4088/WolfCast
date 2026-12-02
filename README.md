@@ -19,21 +19,22 @@ Rechner und Cynap müssen über LAN oder WLAN erreichbar sein.
 
 ## Installation
 
-Die Pakete enthalten WolfCast und beide lokal für die jeweilige Distribution
-gebauten Sender. Für Fedora 42 und Debian 13 liegen die Pakete in `release/`:
+Die Pakete enthalten WolfCast und beide für die jeweilige Distribution
+gebauten Sender. Für Arch/Omarchy, Fedora 42 und Debian 13 liegen sie in `release/`:
 
 ```sh
+sudo pacman -U ./release/wolfcast-0.5.0-1-x86_64.pkg.tar.zst
 sudo dnf install ./release/wolfcast-0.5.0-1.fc42.x86_64.rpm
 sudo apt install ./release/wolfcast_0.5.0-1_amd64_debian13.deb
 ```
 
-Der jeweilige Befehl gilt nur auf der genannten Distribution. Für Arch/Omarchy
-wird das Paket im Projektordner mit `./bin/install` gebaut und installiert.
+Der jeweilige Befehl gilt nur auf der genannten Distribution. `./bin/install`
+baut und installiert das Arch-Paket direkt auf Omarchy.
 Der lokale Build aus denselben Quellen ist mit `./bin/install-user` möglich,
-sofern die Entwicklungsbibliotheken installiert sind. Fedora- und Debian-Pakete
-lassen sich mit Podman und `./bin/build-packages fedora` beziehungsweise
-`./bin/build-packages debian` neu bauen. `./bin/build-packages all` erstellt
-beide. Auf Wayland muss ein passendes `xdg-desktop-portal` für die
+sofern die Entwicklungsbibliotheken installiert sind. Mit Podman oder Docker
+erstellt `./bin/build-packages all` aus demselben Quellstand alle drei Pakete
+und `release/SHA256SUMS`. Einzelne Ziele sind `arch`, `fedora` und `debian`.
+Die Versionsnummer wird in `VERSION` festgelegt. Auf Wayland muss ein passendes `xdg-desktop-portal` für die
 Bildschirmfreigabe eingerichtet sein. GStreamer-Plugins und PipeWire werden
 für Ton und AirPlay benötigt.
 

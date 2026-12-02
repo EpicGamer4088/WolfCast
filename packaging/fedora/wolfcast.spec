@@ -1,5 +1,5 @@
 Name:           wolfcast
-Version:        0.5.0
+Version:        %{wolfcast_version}
 Release:        1%{?dist}
 Summary:        Screen sharing to WolfVision Cynap via Google Cast or AirPlay
 License:        LicenseRef-PolyForm-Noncommercial-1.0.0 AND LGPL-3.0-or-later AND Apache-2.0

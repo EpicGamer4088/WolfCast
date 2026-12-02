@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+VERSION="$(cat /src/VERSION)"
+bash -c 'source /src/pkgbuild/PKGBUILD; pacman -Syu --noconfirm --needed "${depends[@]}" "${makedepends[@]}"' \
+  > /tmp/wolfcast-arch-dependencies.log 2>&1 || {
+    tail -n 60 /tmp/wolfcast-arch-dependencies.log >&2
+    exit 1
+  }
+tar -xzf "/src/build/package-source/wolfcast-$VERSION.tar.gz" -C /tmp
+useradd -m -s /bin/bash wolfcast-builder
+chown -R wolfcast-builder:wolfcast-builder "/tmp/wolfcast-$VERSION"
+su wolfcast-builder -s /bin/bash -c \
+  "cd /tmp/wolfcast-$VERSION/pkgbuild && makepkg --noconfirm --clean"
+PACKAGE="wolfcast-$VERSION-1-x86_64.pkg.tar.zst"
+install -m644 "/tmp/wolfcast-$VERSION/pkgbuild/$PACKAGE" "/src/release/$PACKAGE"
+if [ -n "${WOLFCAST_HOST_UID:-}" ]; then
+  chown "$WOLFCAST_HOST_UID:$WOLFCAST_HOST_GID" "/src/release/$PACKAGE"
+fi
