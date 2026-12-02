@@ -8,18 +8,17 @@ case "$MODE" in
   *) echo 'Usage: build-packages [arch|fedora|debian|all]' >&2; exit 2 ;;
 esac
 
-if [ -n "${WOLFCAST_CONTAINER_ENGINE:-}" ]; then
-  ENGINE="$WOLFCAST_CONTAINER_ENGINE"
-elif command -v podman >/dev/null 2>&1; then
-  ENGINE=podman
-elif command -v docker >/dev/null 2>&1; then
-  ENGINE=docker
-else
-  echo 'Podman oder Docker wird zum Paketbau benötigt.' >&2
-  exit 1
-fi
-
 run_container() {
+  if [ -n "${WOLFCAST_CONTAINER_ENGINE:-}" ]; then
+    ENGINE="$WOLFCAST_CONTAINER_ENGINE"
+  elif command -v podman >/dev/null 2>&1; then
+    ENGINE=podman
+  elif command -v docker >/dev/null 2>&1; then
+    ENGINE=docker
+  else
+    echo 'Podman oder Docker wird zum Paketbau benötigt.' >&2
+    exit 1
+  fi
   if [ "${ENGINE##*/}" = docker ]; then
     "$ENGINE" run --rm -e "WOLFCAST_HOST_UID=$(id -u)" \
       -e "WOLFCAST_HOST_GID=$(id -g)" -v "$ROOT":/src:z "$@"
@@ -37,7 +36,28 @@ tar -C "$ROOT" --exclude=.git --exclude=build --exclude=release \
 
 case "$MODE" in
   arch|all)
-    run_container docker.io/library/archlinux:latest /src/packaging/arch/build-container
+    if [ -f /etc/arch-release ] && command -v makepkg >/dev/null 2>&1 &&
+       [ "${WOLFCAST_FORCE_CONTAINER_ARCH:-0}" != 1 ]; then
+      (cd "$ROOT/pkgbuild" && WOLFCAST_BUILD_DIR="$ROOT/build/native-arch" \
+        makepkg --force --syncdeps --noconfirm)
+      for binary in wolfcast castmirror-wolfcast doubletake-wolfcast; do
+        dependencies="$(ldd "$ROOT/build/native-arch/bin/$binary")" || {
+          echo "Bibliotheksprüfung für $binary fehlgeschlagen." >&2
+          exit 1
+        }
+        case "$dependencies" in
+          *'not found'*)
+            echo "$binary benötigt eine fehlende Bibliothek:" >&2
+            echo "$dependencies" | grep 'not found' >&2
+            exit 1
+            ;;
+        esac
+      done
+      install -m644 "$ROOT/pkgbuild/wolfcast-$VERSION-1-x86_64.pkg.tar.zst" \
+        "$ROOT/release/wolfcast-$VERSION-1-x86_64.pkg.tar.zst"
+    else
+      run_container docker.io/library/archlinux:latest /src/packaging/arch/build-container
+    fi
     ;;
 esac
 case "$MODE" in
