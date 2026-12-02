@@ -12,10 +12,15 @@ ApplicationWindow {
     Material.theme: Material.Dark
     Material.accent: backend.accent
     property bool helpVisible: false
+    function toggleTransfer() {
+        if (backend.streaming) backend.stop()
+        else if (extend.checked) backend.startExtended(address.text, pin.text, audio.checked, mode.currentIndex === 0)
+        else backend.start(address.text, pin.text, audio.checked, mode.currentIndex === 0)
+    }
 
     Shortcut { sequence: "?"; context: Qt.ApplicationShortcut; onActivated: helpVisible = !helpVisible }
     Shortcut { sequence: "Q"; enabled: !pin.activeFocus && !searchSettings.opened; context: Qt.ApplicationShortcut; onActivated: Qt.quit() }
-    Shortcut { sequence: "Space"; enabled: !pin.activeFocus && !searchSettings.opened; context: Qt.ApplicationShortcut; onActivated: backend.streaming ? backend.stop() : backend.start(address.text, pin.text, audio.checked, mode.currentIndex === 0) }
+    Shortcut { sequence: "Space"; enabled: !pin.activeFocus && !searchSettings.opened; context: Qt.ApplicationShortcut; onActivated: win.toggleTransfer() }
 
     ScrollView {
         anchors.fill: parent
@@ -36,7 +41,8 @@ ApplicationWindow {
                 id: mode
                 Layout.fillWidth: true
                 model: [qsTr("Chromecast"), qsTr("AirPlay")]
-                onCurrentIndexChanged: { backend.stop(); if (pin) pin.clear() }
+                enabled: !backend.streaming
+                onCurrentIndexChanged: { if (pin) pin.clear() }
             }
             Label {
                 Layout.fillWidth: true
@@ -100,6 +106,12 @@ ApplicationWindow {
                     pin.clear()
                 }
             }
+            CheckBox {
+                id: extend
+                visible: backend.canExtend()
+                enabled: !backend.streaming
+                text: qsTr("Desktop erweitern")
+            }
             CheckBox { id: audio; text: qsTr("Systemton übertragen"); checked: false }
             Label {
                 Layout.fillWidth: true
@@ -118,7 +130,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 highlighted: true
                 text: backend.streaming ? qsTr("Übertragung stoppen") : qsTr("Bildschirm übertragen")
-                onClicked: backend.streaming ? backend.stop() : backend.start(address.text, pin.text, audio.checked, mode.currentIndex === 0)
+                onClicked: win.toggleTransfer()
             }
             Label { Layout.fillWidth: true; text: backend.status; wrapMode: Text.WordWrap }
             Button { text: qsTr("Diagnose anzeigen"); onClicked: diagnostics.visible = !diagnostics.visible }

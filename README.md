@@ -61,6 +61,10 @@ für Ton und AirPlay benötigt.
    dieses eingeben und **AirPlay-Code senden** wählen. Mit **Übertragung stoppen**
    beenden.
 
+In einer Hyprland- oder Sway-Sitzung erstellt **Desktop erweitern** einen zusätzlichen virtuellen
+Monitor. Wähle diesen Monitor im Freigabedialog aus. Beim Beenden entfernt ihn
+WolfCast wieder. Bei AirPlay kann für diesen Modus eine neue Kopplung nötig sein.
+
 Der Dialog gehört zum Linux-Rechner, nicht zum Cynap. Der angezeigte Cynap-PIN
 gehört zu anderen Verbindungswegen und wird bei Chromecast nicht abgefragt.
 

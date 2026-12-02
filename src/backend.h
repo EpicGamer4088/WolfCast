@@ -3,6 +3,8 @@
 #include <QProcess>
 #include <QNetworkAccessManager>
 #include <QVariantList>
+#include <QTemporaryDir>
+#include <memory>
 
 class QTcpSocket;
 
@@ -30,6 +32,8 @@ public:
     Q_INVOKABLE void scan(bool chromecast, const QString &addressHint, const QString &extraNetworks);
     Q_INVOKABLE void start(const QString &address, const QString &pin, bool audio, bool chromecast);
     Q_INVOKABLE void stop();
+    Q_INVOKABLE bool canExtend() const;
+    Q_INVOKABLE void startExtended(const QString &address, const QString &pin, bool audio, bool chromecast);
     static bool validAddress(const QString &address);
     static bool validPin(const QString &pin);
 private:
@@ -40,6 +44,11 @@ private:
     void addDevice(const QString &name, const QString &address, int port = 0);
     void startUnicastScan();
     void pumpUnicastScan();
+    bool createVirtualMonitor();
+    void removeVirtualMonitor();
+    QString m_virtualMonitor;
+    bool m_virtualMonitorOnSway = false;
+    std::unique_ptr<QTemporaryDir> m_captureSettings;
     QTcpSocket *m_castProbe = nullptr;
     bool m_airPlay = false;
     bool m_awaitingAirPlayCode = false;

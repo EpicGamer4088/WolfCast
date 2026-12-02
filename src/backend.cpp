@@ -82,14 +82,18 @@ Backend::Backend(QObject *parent) : QObject(parent) {
     connect(&m_sender, &QProcess::started, this, [this] {
         m_status = m_audioSilent
             ? tr("Verbindung wird aufgebaut. Die lokale Standardausgabe ist stumm oder auf 0 %; Ton bleibt stumm.")
-            : tr("Verbindung wird aufgebaut … lokalen Bildschirm auswählen, falls ein Dialog erscheint.");
+            : m_virtualMonitor.isEmpty()
+                ? tr("Verbindung wird aufgebaut … lokalen Bildschirm auswählen, falls ein Dialog erscheint.")
+                : tr("Im Freigabedialog den zusätzlichen Monitor %1 auswählen.").arg(m_virtualMonitor);
         emit changed();
     });
     connect(&m_sender, &QProcess::errorOccurred, this, [this](QProcess::ProcessError) {
+        if (m_sender.state() == QProcess::NotRunning) removeVirtualMonitor();
         m_status = tr("Sender konnte nicht gestartet werden: %1").arg(m_sender.errorString());
         emit changed();
     });
     connect(&m_sender, &QProcess::finished, this, [this](int code, QProcess::ExitStatus) {
+        removeVirtualMonitor();
         m_awaitingAirPlayCode = false;
         const bool castConnectionFailed = !m_airPlay && m_log.contains("TCP connection to");
         m_status = code != 0 && castConnectionFailed
@@ -438,6 +442,8 @@ void Backend::start(const QString &address, const QString &pin, bool audio, bool
     QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
     if (!chromecast && !pin.isEmpty()) env.insert("DOUBLETAKE_CODE", pin);
     else env.remove("DOUBLETAKE_CODE");
+    if (m_captureSettings && chromecast)
+        env.insert("CASTMIRROR_CONFIG_DIR", m_captureSettings->path());
     m_sender.setProcessEnvironment(env);
     m_sender.setProgram(sender);
     QStringList args;
@@ -447,6 +453,7 @@ void Backend::start(const QString &address, const QString &pin, bool audio, bool
         if (audio) args << "--keep-local-audio";
     } else {
         args = {"-target", target};
+        if (m_captureSettings) args << "-creds" << m_captureSettings->filePath("credentials.json");
         if (!m_scanCast) {
             for (const QVariant &entry : m_devices) {
                 const auto device = entry.toMap();
@@ -473,6 +480,7 @@ void Backend::start(const QString &address, const QString &pin, bool audio, bool
         m_castProbe = nullptr;
         probe->abort();
         probe->deleteLater();
+        removeVirtualMonitor();
         m_status = tr("Chromecast unter %1 auf TCP-Port 8009 nicht erreichbar.").arg(m_targetAddress);
         appendLog(m_status + " " + reason + "\n");
     };
@@ -503,11 +511,105 @@ void Backend::stop() {
         m_castProbe = nullptr;
         probe->abort();
         probe->deleteLater();
+        removeVirtualMonitor();
         m_status = tr("Verbindungsaufbau abgebrochen.");
         emit changed();
         return;
     }
-    if (!streaming()) return;
+    if (!streaming()) { removeVirtualMonitor(); return; }
     m_sender.terminate();
     if (!m_sender.waitForFinished(2000)) { m_sender.kill(); m_sender.waitForFinished(1000); }
+}
+
+namespace {
+
+bool swaySession() {
+    return !qEnvironmentVariableIsEmpty("SWAYSOCK") &&
+           !QStandardPaths::findExecutable("swaymsg").isEmpty();
+}
+
+bool runDisplayCommand(const QString &program, const QStringList &args, QByteArray &output) {
+    QProcess command;
+    command.start(program, args);
+    if (!command.waitForFinished(1500)) {
+        command.kill();
+        command.waitForFinished(500);
+        return false;
+    }
+    output = command.readAllStandardOutput();
+    return command.exitStatus() == QProcess::NormalExit && command.exitCode() == 0;
+}
+
+} // namespace
+
+bool Backend::canExtend() const {
+    return swaySession() || (!qEnvironmentVariableIsEmpty("HYPRLAND_INSTANCE_SIGNATURE") &&
+                            !QStandardPaths::findExecutable("hyprctl").isEmpty());
+}
+
+bool Backend::createVirtualMonitor() {
+    if (!canExtend()) return false;
+    const bool sway = swaySession();
+    const QString shell = sway ? "swaymsg" : "hyprctl";
+    const auto outputs = [&] {
+        QByteArray output;
+        const QStringList args = sway ? QStringList{"-r", "-t", "get_outputs"}
+                                      : QStringList{"-j", "monitors", "all"};
+        QStringList names;
+        if (!runDisplayCommand(shell, args, output)) return names;
+        for (const auto &monitor : QJsonDocument::fromJson(output).array())
+            names.append(monitor.toObject().value("name").toString());
+        return names;
+    };
+    const auto previous = outputs();
+    if (previous.isEmpty()) return false;
+
+    QByteArray output;
+    const QStringList create = sway ? QStringList{"create_output"}
+                                    : QStringList{"output", "create", "headless"};
+    if (!runDisplayCommand(shell, create, output)) return false;
+
+    static const QRegularExpression headless("^HEADLESS-[0-9]+$");
+    for (const QString &name : outputs()) {
+        if (headless.match(name).hasMatch() && !previous.contains(name)) {
+            m_virtualMonitor = name;
+            m_virtualMonitorOnSway = sway;
+            return true;
+        }
+    }
+    return false;
+}
+
+void Backend::removeVirtualMonitor() {
+    if (!m_virtualMonitor.isEmpty()) {
+        QByteArray output;
+        const bool sway = m_virtualMonitorOnSway;
+        const QStringList args = sway ? QStringList{"output", m_virtualMonitor, "unplug"}
+                                      : QStringList{"output", "remove", m_virtualMonitor};
+        if (!runDisplayCommand(sway ? "swaymsg" : "hyprctl", args, output))
+            m_log += tr("Virtueller Monitor %1 konnte nicht entfernt werden.\n").arg(m_virtualMonitor);
+        m_virtualMonitor.clear();
+    }
+    m_captureSettings.reset();
+}
+
+void Backend::startExtended(const QString &address, const QString &pin, bool audio, bool chromecast) {
+    if (streaming()) return;
+    if (!createVirtualMonitor()) {
+        m_status = tr("Die Desktop-Sitzung konnte keinen zusätzlichen Monitor erstellen.");
+        emit changed();
+        return;
+    }
+    m_captureSettings = std::make_unique<QTemporaryDir>();
+    if (!m_captureSettings->isValid()) {
+        removeVirtualMonitor();
+        m_status = tr("Temporäre Aufnahmeeinstellungen konnten nicht erstellt werden.");
+        emit changed();
+        return;
+    }
+    start(address, pin, audio, chromecast);
+    if (!streaming()) removeVirtualMonitor();
+    else {
+        appendLog(tr("Im Freigabedialog den zusätzlichen Monitor %1 auswählen.\n").arg(m_virtualMonitor));
+    }
 }
