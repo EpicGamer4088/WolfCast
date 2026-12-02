@@ -11,10 +11,10 @@ Die folgenden Befehle im Ordner mit dieser Datei ausführen.
 2. Nur den Befehl für das eigene Betriebssystem ausführen:
 
    Arch Linux / Omarchy (x86_64):
-   sudo pacman -U ./wolfcast-@VERSION@-1-x86_64.pkg.tar.zst
+   sudo pacman -U ./wolfcast_@VERSION@-1_x86_64_arch.pkg.tar.zst
 
    Fedora 42 (x86_64):
-   sudo dnf install ./wolfcast-@VERSION@-1.fc42.x86_64.rpm
+   sudo dnf install ./wolfcast_@VERSION@-1_x86_64_fedora42.rpm
 
    Debian 13 (amd64):
    sudo apt install ./wolfcast_@VERSION@-1_amd64_debian13.deb

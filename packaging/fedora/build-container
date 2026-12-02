@@ -29,8 +29,8 @@ mkdir -p /tmp/rpmbuild/BUILD /tmp/rpmbuild/BUILDROOT /tmp/rpmbuild/RPMS \
 cp "/src/build/package-source/wolfcast-$VERSION.tar.gz" /tmp/rpmbuild/SOURCES/
 rpmbuild -bb --define '_topdir /tmp/rpmbuild' \
   --define "wolfcast_version $VERSION" /src/packaging/fedora/wolfcast.spec
-cp "/tmp/rpmbuild/RPMS/x86_64/wolfcast-$VERSION-1.fc42.x86_64.rpm" /src/release/
+PACKAGE="wolfcast_${VERSION}-1_x86_64_fedora42.rpm"
+install -m644 "/tmp/rpmbuild/RPMS/x86_64/wolfcast-$VERSION-1.fc42.x86_64.rpm" "/src/release/$PACKAGE"
 if [ -n "${WOLFCAST_HOST_UID:-}" ]; then
-  chown "$WOLFCAST_HOST_UID:$WOLFCAST_HOST_GID" \
-    "/src/release/wolfcast-$VERSION-1.fc42.x86_64.rpm"
+  chown "$WOLFCAST_HOST_UID:$WOLFCAST_HOST_GID" "/src/release/$PACKAGE"
 fi

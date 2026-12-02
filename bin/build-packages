@@ -54,7 +54,7 @@ case "$MODE" in
         esac
       done
       install -m644 "$ROOT/pkgbuild/wolfcast-$VERSION-1-x86_64.pkg.tar.zst" \
-        "$ROOT/release/wolfcast-$VERSION-1-x86_64.pkg.tar.zst"
+        "$ROOT/release/wolfcast_${VERSION}-1_x86_64_arch.pkg.tar.zst"
     else
       run_container docker.io/library/archlinux:latest /src/packaging/arch/build-container
     fi
@@ -71,8 +71,8 @@ case "$MODE" in
     ;;
 esac
 
-ARCH_PACKAGE="wolfcast-$VERSION-1-x86_64.pkg.tar.zst"
-FEDORA_PACKAGE="wolfcast-$VERSION-1.fc42.x86_64.rpm"
+ARCH_PACKAGE="wolfcast_${VERSION}-1_x86_64_arch.pkg.tar.zst"
+FEDORA_PACKAGE="wolfcast_${VERSION}-1_x86_64_fedora42.rpm"
 DEBIAN_PACKAGE="wolfcast_${VERSION}-1_amd64_debian13.deb"
 sed "s/@VERSION@/$VERSION/g" "$ROOT/packaging/INSTALLIEREN.txt.in" \
   > "$ROOT/release/INSTALLIEREN.txt.tmp"

@@ -20,13 +20,15 @@ Rechner und Cynap müssen über LAN oder WLAN erreichbar sein.
 ## Installation
 
 Die Pakete enthalten WolfCast und beide für die jeweilige Distribution
-gebauten Sender. Für Arch/Omarchy, Fedora 42 und Debian 13 liegen sie in `release/`:
+gebauten Sender. Für Arch/Omarchy, Fedora 42 und Debian 13 liegen sie in `release/`.
+Die Release-Dateinamen folgen `wolfcast_<Version>_<Architektur>_<Distribution>`
+mit der jeweiligen Paketendung:
 
 ```sh
 version=$(cat VERSION)
 (cd release && sha256sum -c SHA256SUMS)
-sudo pacman -U "./release/wolfcast-${version}-1-x86_64.pkg.tar.zst"
-sudo dnf install "./release/wolfcast-${version}-1.fc42.x86_64.rpm"
+sudo pacman -U "./release/wolfcast_${version}-1_x86_64_arch.pkg.tar.zst"
+sudo dnf install "./release/wolfcast_${version}-1_x86_64_fedora42.rpm"
 sudo apt install "./release/wolfcast_${version}-1_amd64_debian13.deb"
 ```
 
