@@ -10,7 +10,7 @@ Die folgenden Befehle im Ordner mit dieser Datei ausführen.
 
 2. Nur den Befehl für das eigene Betriebssystem ausführen:
 
-   Arch Linux / Omarchy (x86_64):
+   Arch Linux (x86_64):
    sudo pacman -U ./wolfcast_@VERSION@-1_x86_64_arch.pkg.tar.zst
 
    Fedora 42 (x86_64):
@@ -26,7 +26,7 @@ Die folgenden Befehle im Ordner mit dieser Datei ausführen.
 
 3. WolfCast im Anwendungsstarter oder mit "wolfcast" starten.
 
-Auf Omarchy sollte "command -v wolfcast" /usr/bin/wolfcast ausgeben.
+Auf Arch sollte "command -v wolfcast" /usr/bin/wolfcast ausgeben.
 Zeigt es ~/.local/bin/wolfcast, liegt dort noch eine ältere Benutzerinstallation.
 
 Der Cynap und der Computer müssen im selben erreichbaren Netzwerk sein.
