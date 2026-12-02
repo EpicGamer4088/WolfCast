@@ -253,13 +253,20 @@ void Backend::scan(bool chromecast, const QString &addressHint, const QString &e
         ++m_scanRanges;
     };
 
-    addHost(addressHint.trimmed());
-    addHost(settings.value("lastReceiverIp").toString());
-    for (const QString &ip : settings.value("knownReceiverIps").toStringList()) addHost(ip);
+    QStringList familiarIps = settings.value("knownReceiverIps").toStringList();
+    familiarIps.prepend(settings.value("lastReceiverIp").toString());
+    familiarIps.prepend(addressHint.trimmed());
+    familiarIps.removeDuplicates();
+    for (const QString &ip : familiarIps) addHost(ip);
 
     for (const QStringList &hosts : extraHosts) {
         for (const QString &ip : hosts) addHost(ip);
         ++m_scanRanges;
+    }
+    for (const QString &ip : familiarIps) {
+        const QHostAddress address(ip);
+        if (address.protocol() == QAbstractSocket::IPv4Protocol)
+            addRange(address.toString() + "/24", 1024);
     }
 
     const QString ipCommand = QStandardPaths::findExecutable("ip");

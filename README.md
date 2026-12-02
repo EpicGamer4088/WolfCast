@@ -86,7 +86,7 @@ doubletake-wolfcast -version
 ```
 
 Die Gerätesuche nutzt mDNS auf den aktiven Schnittstellen und prüft danach
-bekannte Empfänger, zusätzliche Suchnetze sowie kleine lokale und geroutete
+bekannte Empfänger samt ihrem /24-Netz, zusätzliche Suchnetze sowie kleine lokale und geroutete
 IPv4-Netze direkt. Große Netze werden begrenzt; ein unbekanntes Netz hinter
 einem Router kann nur mit weitergeleiteter Diensterkennung oder einem
 eingetragenen IP-Bereich gefunden werden. Erfolgreich verwendete Empfänger
