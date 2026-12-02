@@ -11,6 +11,7 @@ class Backend : public QObject {
     Q_PROPERTY(bool streaming READ streaming NOTIFY changed)
     Q_PROPERTY(QVariantList devices READ devices NOTIFY changed)
     Q_PROPERTY(QString accent READ accent NOTIFY changed)
+    Q_PROPERTY(QString searchNetworks READ searchNetworks CONSTANT)
 public:
     explicit Backend(QObject *parent = nullptr);
     ~Backend() override;
@@ -19,7 +20,8 @@ public:
     bool streaming() const { return m_sender.state() != QProcess::NotRunning; }
     QVariantList devices() const { return m_devices; }
     QString accent() const { return m_accent; }
-    Q_INVOKABLE void scan(bool chromecast, const QString &addressHint);
+    QString searchNetworks() const;
+    Q_INVOKABLE void scan(bool chromecast, const QString &addressHint, const QString &extraNetworks);
     Q_INVOKABLE void start(const QString &address, const QString &pin, bool audio, bool chromecast);
     Q_INVOKABLE void stop();
     static bool validAddress(const QString &address);
@@ -39,10 +41,11 @@ private:
     bool m_scanInProgress = false;
     bool m_unicastStarted = false;
     bool m_audioSilent = false;
-    QString m_scanPrefix;
-    QString m_scanPriorityHost;
     QString m_targetAddress;
     QStringList m_scanHosts;
+    int m_scanIndex = 0;
+    int m_scanRanges = 0;
+    bool m_scanSkippedBroadRange = false;
     int m_activeProbes = 0;
     QVariantList m_devices;
     QString m_status;

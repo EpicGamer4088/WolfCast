@@ -16,7 +16,7 @@ Section: video
 Priority: optional
 Architecture: $ARCH
 Maintainer: Tim Platzer <noreply@github.com>
-Depends: @SHLIBS@, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qt6-wayland, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-plugins-bad, gstreamer1.0-plugins-ugly, gstreamer1.0-pipewire, xdg-desktop-portal, pulseaudio-utils
+Depends: @SHLIBS@, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qt6-wayland, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-plugins-bad, gstreamer1.0-plugins-ugly, gstreamer1.0-pipewire, xdg-desktop-portal, pulseaudio-utils, avahi-utils, avahi-daemon, iproute2
 Description: Screen sharing to WolfVision Cynap via Google Cast or AirPlay
  WolfCast shares a Linux screen with WolfVision Cynap receivers using
  Google Cast or AirPlay. It includes locally rebuilt sender binaries.

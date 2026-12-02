@@ -1,4 +1,5 @@
 #include "backend.h"
+#include "discovery.h"
 #include <QCoreApplication>
 #include <QDir>
 #include <QEvent>
@@ -8,11 +9,13 @@
 #include <QGuiApplication>
 #include <QHostAddress>
 #include <QJsonDocument>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QNetworkInterface>
 #include <QRegularExpression>
+#include <QSet>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTimer>
@@ -174,8 +177,16 @@ void Backend::appendLog(const QString &value) {
         m_status = m_audioSilent ? tr("Übertragung läuft. Lokale Standardausgabe ist stumm oder auf 0 %; kein Ton.")
                                  : tr("Übertragung läuft.");
         QHostAddress target(m_targetAddress);
-        if (target.protocol() == QAbstractSocket::IPv4Protocol)
-            QSettings("WolfCast", "WolfCast").setValue("lastReceiverIp", target.toString());
+        if (target.protocol() == QAbstractSocket::IPv4Protocol) {
+            QSettings settings("WolfCast", "WolfCast");
+            const QString ip = target.toString();
+            settings.setValue("lastReceiverIp", ip);
+            QStringList known = settings.value("knownReceiverIps").toStringList();
+            known.removeAll(ip);
+            known.prepend(ip);
+            while (known.size() > 16) known.removeLast();
+            settings.setValue("knownReceiverIps", known);
+        }
     }
     emit changed();
 }
@@ -184,45 +195,119 @@ void Backend::addDevice(const QString &name, const QString &address) {
     for (const auto &item : m_devices)
         if (item.toMap().value("address").toString() == address) return;
     m_devices.append(QVariantMap{{"name", name}, {"address", address}});
-    if (!streaming()) m_status = tr("%1 Gerät(e) gefunden. Suche läuft …").arg(m_devices.size());
+    if (!streaming())
+        m_status = tr("%1 Gerät(e) gefunden. Suche: %2/%3 Adressen …")
+                       .arg(m_devices.size()).arg(m_scanIndex).arg(m_scanHosts.size());
     emit changed();
 }
 
-void Backend::scan(bool chromecast, const QString &addressHint) {
+QString Backend::searchNetworks() const {
+    return QSettings("WolfCast", "WolfCast").value("searchNetworks").toString();
+}
+
+void Backend::scan(bool chromecast, const QString &addressHint, const QString &extraNetworks) {
     if (m_scanInProgress) return;
     m_scanInProgress = true;
     m_scanCast = chromecast;
     m_unicastStarted = false;
     m_devices.clear();
-    QHostAddress hint(addressHint.trimmed());
-    if (hint.protocol() != QAbstractSocket::IPv4Protocol)
-        hint = QHostAddress(QSettings("WolfCast", "WolfCast").value("lastReceiverIp").toString());
-    if (hint.protocol() != QAbstractSocket::IPv4Protocol) {
-        QFile castConfig(QDir::homePath() + "/.config/castmirror/config.json");
-        if (castConfig.open(QIODevice::ReadOnly))
-            hint = QHostAddress(QJsonDocument::fromJson(castConfig.readAll()).object()
-                                    .value("last_device_ip").toString());
+    m_scanHosts.clear();
+    m_scanIndex = 0;
+    m_scanRanges = 0;
+    m_scanSkippedBroadRange = false;
+    m_activeProbes = 0;
+
+    const QStringList requestedRanges = extraNetworks.split(QRegularExpression("[,;\\s]+"), Qt::SkipEmptyParts);
+    QList<QStringList> extraHosts;
+    int extraCount = 0;
+    for (const QString &range : requestedRanges) {
+        const QStringList hosts = Discovery::hostsForSubnet(range, 4096);
+        if (hosts.isEmpty() || extraCount + hosts.size() > 8192) {
+            m_scanInProgress = false;
+            m_status = tr("Ungültiger oder zu großer Suchbereich: %1. Bitte IPv4-Netze bis /20 angeben.").arg(range);
+            emit changed();
+            return;
+        }
+        extraCount += hosts.size();
+        extraHosts.append(hosts);
     }
-    if (hint.protocol() != QAbstractSocket::IPv4Protocol) {
-        for (const QNetworkInterface &iface : QNetworkInterface::allInterfaces()) {
-            if (!(iface.flags() & QNetworkInterface::IsUp) || (iface.flags() & QNetworkInterface::IsLoopBack)) continue;
-            for (const QNetworkAddressEntry &entry : iface.addressEntries()) {
-                const QHostAddress ip = entry.ip();
-                if (ip.protocol() == QAbstractSocket::IPv4Protocol && !ip.toString().startsWith("169.254.")) {
-                    hint = ip;
-                    break;
-                }
+
+    QSettings settings("WolfCast", "WolfCast");
+    settings.setValue("searchNetworks", extraNetworks.trimmed());
+    QSet<QString> seen;
+    auto addHost = [this, &seen](const QString &ip) {
+        const QHostAddress address(ip);
+        if (address.protocol() != QAbstractSocket::IPv4Protocol) return;
+        const QString normalized = address.toString();
+        if (seen.contains(normalized) || m_scanHosts.size() >= 8192) return;
+        seen.insert(normalized);
+        m_scanHosts.append(normalized);
+    };
+    auto addRange = [this, &addHost](const QString &range, int limit) {
+        const QStringList hosts = Discovery::hostsForSubnet(range, limit);
+        if (hosts.isEmpty() || m_scanHosts.size() + hosts.size() > 8192) {
+            m_scanSkippedBroadRange = true;
+            return;
+        }
+        for (const QString &ip : hosts) addHost(ip);
+        ++m_scanRanges;
+    };
+
+    addHost(addressHint.trimmed());
+    addHost(settings.value("lastReceiverIp").toString());
+    for (const QString &ip : settings.value("knownReceiverIps").toStringList()) addHost(ip);
+    QFile castConfig(QDir::homePath() + "/.config/castmirror/config.json");
+    if (castConfig.open(QIODevice::ReadOnly))
+        addHost(QJsonDocument::fromJson(castConfig.readAll()).object()
+                    .value("last_device_ip").toString());
+
+    for (const QStringList &hosts : extraHosts) {
+        for (const QString &ip : hosts) addHost(ip);
+        ++m_scanRanges;
+    }
+
+    const QString ipCommand = QStandardPaths::findExecutable("ip");
+    if (!ipCommand.isEmpty()) {
+        QProcess routes;
+        routes.start(ipCommand, {"-j", "-4", "route", "show"});
+        const bool finished = routes.waitForFinished(1000);
+        if (!finished) { routes.kill(); routes.waitForFinished(1000); }
+        if (finished && routes.exitStatus() == QProcess::NormalExit &&
+            routes.exitCode() == 0) {
+            const QJsonArray entries = QJsonDocument::fromJson(routes.readAllStandardOutput()).array();
+            for (const QJsonValue &entry : entries) {
+                const QJsonObject route = entry.toObject();
+                const QString type = route.value("type").toString();
+                if (!type.isEmpty() && type != "unicast") continue;
+                QString destination = route.value("dst").toString();
+                if (destination.isEmpty() || destination == "default") continue;
+                if (!destination.contains('/')) destination += "/32";
+                addRange(destination, 1024);
             }
-            if (hint.protocol() == QAbstractSocket::IPv4Protocol) break;
         }
     }
-    m_scanPriorityHost = hint.protocol() == QAbstractSocket::IPv4Protocol ? hint.toString() : QString();
-    m_scanPrefix = m_scanPriorityHost.left(m_scanPriorityHost.lastIndexOf('.') + 1);
-    m_scanHosts.clear();
-    m_activeProbes = 0;
+
+    for (const QNetworkInterface &iface : QNetworkInterface::allInterfaces()) {
+        if (!(iface.flags() & QNetworkInterface::IsUp) ||
+            !(iface.flags() & QNetworkInterface::IsRunning) ||
+            (iface.flags() & QNetworkInterface::IsLoopBack)) continue;
+        for (const QNetworkAddressEntry &entry : iface.addressEntries()) {
+            const QHostAddress ip = entry.ip();
+            if (ip.protocol() != QAbstractSocket::IPv4Protocol) continue;
+            const int prefix = entry.prefixLength();
+            const QString network = ip.toString() + "/" + QString::number(prefix >= 0 ? prefix : 24);
+            if (Discovery::hostsForSubnet(network, 1024).isEmpty()) {
+                m_scanSkippedBroadRange = true;
+                addRange(ip.toString() + "/24", 1024);
+            } else {
+                addRange(network, 1024);
+            }
+        }
+    }
+
     const QString avahi = QStandardPaths::findExecutable("avahi-browse");
-    m_status = m_scanPrefix.isEmpty() ? tr("Suche nach Geräten per mDNS …")
-                                      : tr("Suche nach Geräten im Netz %1xxx …").arg(m_scanPrefix);
+    m_status = tr("Suche per mDNS und in %1 Netzen (%2 Adressen) …")
+                   .arg(m_scanRanges).arg(m_scanHosts.size());
     emit changed();
     if (avahi.isEmpty()) { startUnicastScan(); return; }
     m_scan.start(avahi, {"-ptr", chromecast ? "_googlecast._tcp" : "_airplay._tcp"});
@@ -231,49 +316,56 @@ void Backend::scan(bool chromecast, const QString &addressHint) {
 void Backend::startUnicastScan() {
     if (m_unicastStarted) return;
     m_unicastStarted = true;
-    // mDNS does not cross routers. Probe only the /24 of the supplied, saved,
-    // or local IPv4 address, keeping the receiver address first when known.
-    if (m_scanPrefix.isEmpty()) {
+    if (m_scanHosts.isEmpty()) {
         m_scanInProgress = false;
-        m_status = m_devices.isEmpty() ? tr("Kein Gerät gefunden. IP-Adresse einmalig eingeben.")
+        m_status = m_devices.isEmpty() ? tr("Kein Gerät gefunden. IP-Adresse oder Suchnetz eingeben.")
                                        : tr("%1 Gerät(e) gefunden.").arg(m_devices.size());
         emit changed();
         return;
-    }
-    if (!m_scanPriorityHost.isEmpty()) m_scanHosts.append(m_scanPriorityHost);
-    for (int host = 1; host <= 254; ++host) {
-        const QString ip = m_scanPrefix + QString::number(host);
-        if (ip != m_scanPriorityHost) m_scanHosts.append(ip);
     }
     pumpUnicastScan();
 }
 
 void Backend::pumpUnicastScan() {
-    while (m_activeProbes < 16 && !m_scanHosts.isEmpty()) {
-        const QString ip = m_scanHosts.takeFirst();
-        QNetworkRequest request(QUrl(QStringLiteral("http://") + ip + QStringLiteral(":8008/setup/eureka_info")));
+    while (m_activeProbes < 24 && m_scanIndex < m_scanHosts.size()) {
+        const QString ip = m_scanHosts.at(m_scanIndex++);
+        QNetworkRequest request(QUrl(QStringLiteral("http://") + ip +
+                                    (m_scanCast ? QStringLiteral(":8008/setup/eureka_info")
+                                                : QStringLiteral(":7000/info"))));
         request.setTransferTimeout(1200);
         ++m_activeProbes;
         QNetworkReply *reply = m_discoveryNet.get(request);
         connect(reply, &QNetworkReply::finished, this, [this, reply, ip] {
             if (reply->error() == QNetworkReply::NoError) {
-                const QJsonObject info = QJsonDocument::fromJson(reply->readAll()).object();
-                const QString name = info.value(QStringLiteral("name")).toString();
-                if (!name.isEmpty() && info.contains(QStringLiteral("cast_control_version")))
-                    addDevice(name, ip);
+                const QByteArray body = reply->readAll();
+                if (m_scanCast) {
+                    const QJsonObject info = QJsonDocument::fromJson(body).object();
+                    const QString name = info.value(QStringLiteral("name")).toString();
+                    if (!name.isEmpty() && info.contains(QStringLiteral("cast_control_version")))
+                        addDevice(name, ip);
+                } else if (body.startsWith("bplist00") || body.contains("<plist")) {
+                    addDevice(tr("AirPlay-Gerät"), ip);
+                }
             }
             reply->deleteLater();
             --m_activeProbes;
-            if (m_scanHosts.isEmpty() && m_activeProbes == 0) {
+            if (m_scanIndex == m_scanHosts.size() && m_activeProbes == 0) {
                 m_scanInProgress = false;
                 if (!streaming())
-                    m_status = m_devices.isEmpty() ? tr("Kein Gerät gefunden. IP-Adresse manuell eingeben.")
+                    m_status = m_devices.isEmpty() ? tr("Kein Gerät gefunden. Bei getrennten Netzen einen Suchbereich eintragen.")
                                                    : tr("%1 Gerät(e) gefunden.").arg(m_devices.size());
+                if (m_scanSkippedBroadRange)
+                    m_status += tr(" Große Netze wurden nicht vollständig durchsucht; bei Bedarf kleinere Suchbereiche eintragen.");
                 emit changed();
             } else {
                 pumpUnicastScan();
             }
         });
+    }
+    if (m_scanIndex > 0 && m_scanIndex % 128 == 0 && !streaming()) {
+        m_status = tr("%1 Gerät(e) gefunden. Suche: %2/%3 Adressen …")
+                       .arg(m_devices.size()).arg(m_scanIndex).arg(m_scanHosts.size());
+        emit changed();
     }
 }
 

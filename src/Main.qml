@@ -48,7 +48,7 @@ ApplicationWindow {
             }
             RowLayout {
                 Layout.fillWidth: true
-                Button { text: qsTr("Geräte suchen"); onClicked: backend.scan(mode.currentIndex === 0, address.text) }
+                Button { text: qsTr("Geräte suchen"); onClicked: backend.scan(mode.currentIndex === 0, address.text, searchRanges.text) }
                 Label { Layout.fillWidth: true; text: qsTr("Oder die IP vom Cynap-Bildschirm eingeben"); wrapMode: Text.WordWrap; color: "#a5aab4" }
             }
             Repeater {
@@ -65,6 +65,18 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 placeholderText: qsTr("IP-Adresse oder Hostname des Cynap")
                 inputMethodHints: Qt.ImhUrlCharactersOnly
+            }
+            TextField {
+                id: searchRanges
+                Layout.fillWidth: true
+                text: backend.searchNetworks
+                placeholderText: qsTr("Zusätzliche Suchnetze, z. B. 192.168.39.0/24")
+            }
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("WolfCast sucht automatisch in lokalen und bekannten Netzen. Weitere Netze mit Komma trennen.")
+                wrapMode: Text.WordWrap
+                color: "#a5aab4"
             }
             TextField {
                 id: pin

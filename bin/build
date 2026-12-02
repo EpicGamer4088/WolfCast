@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
-mkdir -p "$ROOT/build"
-cd "$ROOT/build"
+mkdir -p "$ROOT/build/standalone"
+cd "$ROOT/build/standalone"
 qmake6 "$ROOT/wolfcast.pro"
 make -j"$(nproc)"
-echo "Built $ROOT/build/wolfcast"
+echo "Built $ROOT/build/standalone/wolfcast"

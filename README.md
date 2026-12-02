@@ -54,6 +54,8 @@ für Ton und AirPlay benötigt.
 
 1. Mit dem Netzwerk des Cynap verbinden und **Chromecast** auswählen.
 2. **Geräte suchen** drücken oder die IP-Adresse vom Cynap-Bildschirm eingeben.
+   Bei einem getrennten Netz kann unter **Zusätzliche Suchnetze** ein Bereich
+   wie `192.168.39.0/24` eingetragen werden. Mehrere Bereiche mit Komma trennen.
 3. **Bildschirm übertragen** drücken und bei Bedarf den Bildschirm im lokalen
    Wayland-Freigabedialog auswählen. Wenn die Freigabe gespeichert wurde,
    erscheint kein Dialog. Mit **Übertragung stoppen** beenden.
@@ -83,12 +85,13 @@ gst-inspect-1.0 nvh264enc  # NVIDIA, sonst z. B. x264enc
 doubletake-wolfcast -version
 ```
 
-Die Gerätesuche nutzt zuerst mDNS und fragt danach das begrenzte /24-Netz der
-eingegebenen oder zuletzt verwendeten IP direkt ab. Ohne bekannte Empfänger-IP
-verwendet sie das lokale Netz. Bei einem Empfänger hinter einem Router muss
-dessen IP beim ersten Mal manuell eingegeben werden; danach ist sein Netz für
-die Suche gespeichert.
-Die Namen stammen aus der Cast-Geräteinformation (`/setup/eureka_info`).
+Die Gerätesuche nutzt mDNS auf den aktiven Schnittstellen und prüft danach
+bekannte Empfänger, zusätzliche Suchnetze sowie kleine lokale und geroutete
+IPv4-Netze direkt. Große Netze werden begrenzt; ein unbekanntes Netz hinter
+einem Router kann nur mit weitergeleiteter Diensterkennung oder einem
+eingetragenen IP-Bereich gefunden werden. Erfolgreich verwendete Empfänger
+bleiben für spätere Suchen gespeichert. Die Namen stammen bei Chromecast
+aus der Cast-Geräteinformation (`/setup/eureka_info`).
 Bei einem fehlenden GStreamer-Encoder die Paketinstallation oben ausführen.
 Ein erreichbares, aber nicht verbundenes Gerät kann auf deaktiviertes AirPlay,
 eine andere PIN, eine Firewall oder ein anderes Netzwerk hinweisen.
