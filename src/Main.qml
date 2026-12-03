@@ -19,8 +19,8 @@ ApplicationWindow {
     }
 
     Shortcut { sequence: "?"; context: Qt.ApplicationShortcut; onActivated: helpVisible = !helpVisible }
-    Shortcut { sequence: "Q"; enabled: !pin.activeFocus && !searchSettings.opened; context: Qt.ApplicationShortcut; onActivated: Qt.quit() }
-    Shortcut { sequence: "Space"; enabled: !pin.activeFocus && !searchSettings.opened; context: Qt.ApplicationShortcut; onActivated: win.toggleTransfer() }
+    Shortcut { sequence: "Q"; enabled: !pin.activeFocus && !searchSettings.opened && !extendSettings.opened; context: Qt.ApplicationShortcut; onActivated: Qt.quit() }
+    Shortcut { sequence: "Space"; enabled: !pin.activeFocus && !searchSettings.opened && !extendSettings.opened; context: Qt.ApplicationShortcut; onActivated: win.toggleTransfer() }
 
     ScrollView {
         anchors.fill: parent
@@ -109,12 +109,21 @@ ApplicationWindow {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 0
-                CheckBox {
-                    id: extend
-                    enabled: backend.canExtend() && !backend.streaming
-                    ToolTip.visible: hovered && !backend.canExtend()
-                    ToolTip.text: qsTr("Erfordert eine unterstützte Wayland-Sitzung.")
-                    text: qsTr("Desktop erweitern (experimentell)")
+                RowLayout {
+                    CheckBox {
+                        id: extend
+                        enabled: backend.canExtend() && !backend.streaming
+                        text: qsTr("Desktop erweitern (experimentell)")
+                    }
+                    ToolButton {
+                        text: "⚙"
+                        font.pixelSize: 20
+                        enabled: backend.canExtend() && !backend.streaming
+                        Accessible.name: qsTr("Einstellungen für Desktop-Erweiterung")
+                        ToolTip.visible: hovered
+                        ToolTip.text: Accessible.name
+                        onClicked: extendSettings.open()
+                    }
                 }
                 CheckBox { id: audio; text: qsTr("Systemton übertragen"); checked: false }
             }
@@ -145,6 +154,36 @@ ApplicationWindow {
                 visible: helpVisible
                 Layout.fillWidth: true
                 text: qsTr("Tastatur: Leertaste Start/Stopp · ? Hilfe · Q Beenden")
+                wrapMode: Text.WordWrap
+            }
+        }
+    }
+
+    Dialog {
+        id: extendSettings
+        parent: win.contentItem
+        anchors.centerIn: parent
+        width: Math.min(win.width - 40, 440)
+        title: qsTr("Desktop-Erweiterung")
+        modal: true
+        standardButtons: backend.canSetVirtualResolution() ? Dialog.Ok | Dialog.Cancel : Dialog.Close
+        onOpened: virtualMode.currentIndex = virtualMode.find(backend.virtualResolution())
+        onAccepted: {
+            if (backend.canSetVirtualResolution())
+                backend.saveVirtualResolution(virtualMode.currentText)
+        }
+        ColumnLayout {
+            Label { text: qsTr("Auflösung des zusätzlichen Monitors") }
+            ComboBox {
+                id: virtualMode
+                Layout.fillWidth: true
+                model: backend.virtualResolutions()
+                enabled: backend.canSetVirtualResolution()
+            }
+            Label {
+                Layout.fillWidth: true
+                visible: !backend.canSetVirtualResolution()
+                text: qsTr("Die Auflösung wird von deinem Bildschirmfreigabe-Portal festgelegt.")
                 wrapMode: Text.WordWrap
             }
         }

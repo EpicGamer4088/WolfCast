@@ -31,6 +31,10 @@ public:
     Q_INVOKABLE void start(const QString &address, const QString &pin, bool audio, bool chromecast);
     Q_INVOKABLE void stop();
     Q_INVOKABLE bool canExtend() const;
+    Q_INVOKABLE bool canSetVirtualResolution() const;
+    Q_INVOKABLE QStringList virtualResolutions() const;
+    Q_INVOKABLE QString virtualResolution() const;
+    Q_INVOKABLE void saveVirtualResolution(const QString &resolution);
     Q_INVOKABLE void startExtended(const QString &address, const QString &pin, bool audio, bool chromecast);
     static bool validAddress(const QString &address);
     static bool validPin(const QString &pin);

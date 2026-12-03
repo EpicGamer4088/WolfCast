@@ -519,6 +519,25 @@ bool Backend::canExtend() const {
                             !QStandardPaths::findExecutable("hyprctl").isEmpty());
 }
 
+bool Backend::canSetVirtualResolution() const {
+    return canExtend() && !virtualPortalDesktop();
+}
+
+QStringList Backend::virtualResolutions() const {
+    return {"1920x1080", "1280x720", "1600x900", "2560x1440", "3840x2160"};
+}
+
+QString Backend::virtualResolution() const {
+    const auto choices = virtualResolutions();
+    const QString saved = QSettings("WolfCast", "WolfCast").value("virtualResolution").toString();
+    return choices.contains(saved) ? saved : choices.first();
+}
+
+void Backend::saveVirtualResolution(const QString &resolution) {
+    if (virtualResolutions().contains(resolution))
+        QSettings("WolfCast", "WolfCast").setValue("virtualResolution", resolution);
+}
+
 bool Backend::createVirtualMonitor() {
     if (!canExtend()) return false;
     const bool sway = swaySession();
@@ -546,7 +565,22 @@ bool Backend::createVirtualMonitor() {
         if (headless.match(name).hasMatch() && !previous.contains(name)) {
             m_virtualMonitor = name;
             m_virtualMonitorOnSway = sway;
-            return true;
+            const QString mode = virtualResolution() + "@60";
+            bool configured;
+            if (sway) {
+                configured = runDisplayCommand(shell, {"output", name, "mode", "--custom", mode}, output);
+            } else {
+                const QString lua = QStringLiteral(
+                    "hl.monitor({ output = \"%1\", mode = \"%2\", position = \"auto\", scale = 1 })")
+                    .arg(name, mode);
+                configured = runDisplayCommand(shell, {"-r", "eval", lua}, output) &&
+                             output.trimmed().endsWith("ok");
+                if (!configured)
+                    configured = runDisplayCommand(shell, {"-r", "keyword", "monitor",
+                        name + "," + mode + ",auto,1"}, output) && output.trimmed().endsWith("ok");
+            }
+            if (!configured) removeVirtualMonitor();
+            return configured;
         }
     }
     return false;
