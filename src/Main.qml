@@ -47,7 +47,7 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 text: mode.currentIndex === 0
-                      ? qsTr("Chromecast benötigt am Cynap keine PIN. Ein lokaler Dialog zur Bildschirmauswahl erscheint nur, wenn die Freigabe noch nicht gespeichert ist.")
+                      ? qsTr("Bildschirm und optional Systemton an einen Google-Cast-Empfänger übertragen.")
                       : qsTr("Bildschirm und optional Systemton an einen AirPlay-Empfänger übertragen. Wenn der Empfänger einen Code verlangt, kannst du ihn während des Verbindungsaufbaus eingeben.")
                 wrapMode: Text.WordWrap
                 color: "#b6bac3"
@@ -111,9 +111,10 @@ ApplicationWindow {
                 spacing: 0
                 CheckBox {
                     id: extend
-                    visible: backend.canExtend()
-                    enabled: !backend.streaming
-                    text: qsTr("Desktop erweitern")
+                    enabled: backend.canExtend() && !backend.streaming
+                    ToolTip.visible: hovered && !backend.canExtend()
+                    ToolTip.text: qsTr("Erfordert eine unterstützte Wayland-Sitzung.")
+                    text: qsTr("Desktop erweitern (experimentell)")
                 }
                 CheckBox { id: audio; text: qsTr("Systemton übertragen"); checked: false }
             }
@@ -121,12 +122,6 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 visible: audio.checked
                 text: qsTr("Für Systemton muss die lokale Standardausgabe eingeschaltet sein und Lautstärke über 0 haben.")
-                wrapMode: Text.WordWrap
-                color: "#a5aab4"
-            }
-            Label {
-                Layout.fillWidth: true
-                text: qsTr("Die Bildschirmauswahl erfolgt auf diesem Linux-Rechner. Am Cynap erscheint dafür kein Portal.")
                 wrapMode: Text.WordWrap
                 color: "#a5aab4"
             }

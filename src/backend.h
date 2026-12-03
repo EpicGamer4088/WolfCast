@@ -6,8 +6,6 @@
 #include <QTemporaryDir>
 #include <memory>
 
-class QTcpSocket;
-
 class Backend : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool awaitingAirPlayCode READ awaitingAirPlayCode NOTIFY changed)
@@ -24,7 +22,7 @@ public:
     QString log() const { return m_log; }
     bool awaitingAirPlayCode() const { return m_awaitingAirPlayCode; }
     Q_INVOKABLE void submitAirPlayCode(const QString &code);
-    bool streaming() const { return m_castProbe || m_sender.state() != QProcess::NotRunning; }
+    bool streaming() const { return m_sender.state() != QProcess::NotRunning; }
     QVariantList devices() const { return m_devices; }
     QString accent() const { return m_accent; }
     QString searchNetworks() const;
@@ -50,7 +48,6 @@ private:
     bool m_portalVirtual = false;
     bool m_virtualMonitorOnSway = false;
     std::unique_ptr<QTemporaryDir> m_captureSettings;
-    QTcpSocket *m_castProbe = nullptr;
     bool m_airPlay = false;
     bool m_awaitingAirPlayCode = false;
     QProcess m_sender;

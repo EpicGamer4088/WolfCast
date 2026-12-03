@@ -76,6 +76,9 @@ or AirPlay. It includes locally rebuilt CastMirror and Doubletake senders.
 %license /usr/share/licenses/wolfcast/CASTMIRROR-NOTICE
 
 %changelog
+* Thu Dec 03 2026 Tim Platzer <noreply@github.com> - 0.5.4-1
+- Add experimental desktop extension and improve Cast connection diagnostics
+
 * Wed Dec 02 2026 Tim Platzer <noreply@github.com> - 0.5.3-1
 - Include nearby receivers when searching from a known device address
 

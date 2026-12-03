@@ -12,10 +12,11 @@ if [ ! -f "$BUILD_DIR/sources/doubletake/go.mod" ]; then
     tar -xzf "$ROOT/vendor/sources/doubletake-0.7.0-wolfcast-source.tar.gz" -C "$BUILD_DIR/sources"
 fi
 
-PORTAL_PATCH="$ROOT/packaging/patches/virtual-portal-output.patch"
-if ! patch --force --dry-run --reverse -d "$BUILD_DIR/sources" -p1 < "$PORTAL_PATCH" >/dev/null 2>&1; then
-    patch --batch --forward -d "$BUILD_DIR/sources" -p1 < "$PORTAL_PATCH"
-fi
+for source_patch in "$ROOT"/packaging/patches/*.patch; do
+    if ! patch --force --dry-run --reverse -d "$BUILD_DIR/sources" -p1 < "$source_patch" >/dev/null 2>&1; then
+        patch --batch --forward -d "$BUILD_DIR/sources" -p1 < "$source_patch"
+    fi
+done
 
 cmake -S "$BUILD_DIR/sources/castmirror" -B "$BUILD_DIR/castmirror" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release -DCASTMIRROR_BUILD_GUI=OFF -DBUILD_TESTING=OFF

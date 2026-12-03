@@ -19,8 +19,6 @@
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTimer>
-#include <QTcpSocket>
-#include <QNetworkProxy>
 #include <QPalette>
 
 namespace {
@@ -96,7 +94,10 @@ Backend::Backend(QObject *parent) : QObject(parent) {
         removeVirtualMonitor();
         m_awaitingAirPlayCode = false;
         const bool castConnectionFailed = !m_airPlay && m_log.contains("TCP connection to");
-        m_status = code != 0 && castConnectionFailed
+        const bool castTlsFailed = !m_airPlay && m_log.contains("SSL handshake failed");
+        m_status = code != 0 && castTlsFailed
+            ? tr("Der TLS-Verbindungsaufbau zum Cast-Empfänger ist fehlgeschlagen. Siehe Diagnose.")
+            : code != 0 && castConnectionFailed
             ? tr("Chromecast-Verbindung zum Empfänger fehlgeschlagen (TCP 8009). Siehe Diagnose.")
             : code == 0 ? tr("Übertragung beendet.")
                              : tr("Verbindung fehlgeschlagen (Code %1). Siehe Diagnose.").arg(code);
@@ -469,34 +470,7 @@ void Backend::start(const QString &address, const QString &pin, bool audio, bool
         if (!audio) args << "-no-audio";
     }
     m_sender.setArguments(args);
-    if (!chromecast || !qEnvironmentVariableIsEmpty("WOLFCAST_TEST_CAST_SENDER")) {
-        m_sender.start();
-        return;
-    }
-
-    auto *probe = new QTcpSocket(this);
-    m_castProbe = probe;
-    probe->setProxy(QNetworkProxy::NoProxy);
-    const auto fail = [this, probe](const QString &reason) {
-        if (m_castProbe != probe) return;
-        m_castProbe = nullptr;
-        probe->abort();
-        probe->deleteLater();
-        removeVirtualMonitor();
-        m_status = tr("Chromecast unter %1 auf TCP-Port 8009 nicht erreichbar.").arg(m_targetAddress);
-        appendLog(m_status + " " + reason + "\n");
-    };
-    connect(probe, &QTcpSocket::errorOccurred, this, [probe, fail] { fail(probe->errorString()); });
-    connect(probe, &QTcpSocket::connected, this, [this, probe] {
-        m_castProbe = nullptr;
-        probe->disconnectFromHost();
-        probe->deleteLater();
-        m_sender.start();
-    });
-    QTimer::singleShot(3000, probe, [this, fail] { fail(tr("Zeitüberschreitung.")); });
-    m_status = tr("Prüfe Chromecast-Verbindung …");
-    emit changed();
-    probe->connectToHost(target, 8009);
+    m_sender.start();
 }
 
 void Backend::submitAirPlayCode(const QString &code) {
@@ -508,16 +482,6 @@ void Backend::submitAirPlayCode(const QString &code) {
 }
 
 void Backend::stop() {
-    if (m_castProbe) {
-        auto *probe = m_castProbe;
-        m_castProbe = nullptr;
-        probe->abort();
-        probe->deleteLater();
-        removeVirtualMonitor();
-        m_status = tr("Verbindungsaufbau abgebrochen.");
-        emit changed();
-        return;
-    }
     if (!streaming()) { removeVirtualMonitor(); return; }
     m_sender.terminate();
     if (!m_sender.waitForFinished(2000)) { m_sender.kill(); m_sender.waitForFinished(1000); }
@@ -527,7 +491,7 @@ namespace {
 
 bool virtualPortalDesktop() {
     const auto desktop = qEnvironmentVariable("XDG_CURRENT_DESKTOP").toLower().split(':');
-    return qEnvironmentVariable("XDG_SESSION_TYPE") == "wayland" &&
+    return !qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY") &&
            (desktop.contains("gnome") || desktop.contains("kde") || desktop.contains("plasma"));
 }
 

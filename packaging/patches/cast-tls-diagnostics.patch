@@ -1,0 +1,21 @@
+--- a/castmirror/core/src/cast_channel.cc
++++ b/castmirror/core/src/cast_channel.cc
+@@ -295,11 +295,16 @@
+ 
+   SSL_set_fd(ssl_, socket_fd_);
+ 
+-  if (SSL_connect(ssl_) <= 0) {
++  ERR_clear_error();
++  const int handshake_result = SSL_connect(ssl_);
++  if (handshake_result <= 0) {
++    const int handshake_error = SSL_get_error(ssl_, handshake_result);
+     unsigned long ssl_err = ERR_get_error();
+     char err_buf[256];
+     ERR_error_string_n(ssl_err, err_buf, sizeof(err_buf));
+-    LOG_ERROR << "SSL handshake failed with Cast device at " << ip_address << ": " << err_buf;
++    LOG_ERROR << "SSL handshake failed with Cast device at " << ip_address
++              << " (SSL_get_error=" << handshake_error << ", result=" << handshake_result << ")"
++              << (ssl_err ? ": " : "") << (ssl_err ? err_buf : "");
+     ReleaseConnection();
+     return false;
+   }
