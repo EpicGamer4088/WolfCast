@@ -60,7 +60,6 @@ private:
     bool m_scanCast = false;
     bool m_scanInProgress = false;
     bool m_unicastStarted = false;
-    bool m_audioSilent = false;
     QString m_targetAddress;
     QStringList m_scanHosts;
     int m_scanIndex = 0;

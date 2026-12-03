@@ -78,11 +78,9 @@ Backend::Backend(QObject *parent) : QObject(parent) {
         appendLog(QString::fromUtf8(m_sender.readAllStandardOutput()));
     });
     connect(&m_sender, &QProcess::started, this, [this] {
-        m_status = m_audioSilent
-            ? tr("Verbindung wird aufgebaut. Die lokale Standardausgabe ist stumm oder auf 0 %; Ton bleibt stumm.")
-            : m_virtualMonitor.isEmpty()
-                ? tr("Verbindung wird aufgebaut … unter Wayland die Bildschirmfreigabe bestätigen.")
-                : tr("Im Freigabedialog den zusätzlichen Monitor %1 auswählen.").arg(m_virtualMonitor);
+        m_status = m_virtualMonitor.isEmpty()
+            ? tr("Verbindung wird aufgebaut … unter Wayland die Bildschirmfreigabe bestätigen.")
+            : tr("Im Freigabedialog den zusätzlichen Monitor %1 auswählen.").arg(m_virtualMonitor);
         emit changed();
     });
     connect(&m_sender, &QProcess::errorOccurred, this, [this](QProcess::ProcessError) {
@@ -191,8 +189,7 @@ void Backend::appendLog(const QString &value) {
     }
     if (m_log.size() > 16000) m_log = m_log.right(16000);
     if (clean.contains("screen capture started", Qt::CaseInsensitive) || clean.contains("Streaming. Press")) {
-        m_status = m_audioSilent ? tr("Übertragung läuft. Lokale Standardausgabe ist stumm oder auf 0 %; kein Ton.")
-                                 : tr("Übertragung läuft.");
+        m_status = tr("Übertragung läuft.");
         QHostAddress target(m_targetAddress);
         if (target.protocol() == QAbstractSocket::IPv4Protocol) {
             QSettings settings("WolfCast", "WolfCast");
@@ -417,29 +414,6 @@ void Backend::start(const QString &address, const QString &pin, bool audio, bool
     m_airPlay = !chromecast;
     m_awaitingAirPlayCode = false;
     m_targetAddress = target;
-    m_audioSilent = false;
-    if (audio) {
-        const QString pactl = QStandardPaths::findExecutable("pactl");
-        if (!pactl.isEmpty()) {
-            auto runPactl = [&pactl](const QString &command) {
-                QProcess check;
-                check.start(pactl, {command, "@DEFAULT_SINK@"});
-                if (!check.waitForFinished(1000)) { check.kill(); check.waitForFinished(); return QString(); }
-                return check.exitCode() == 0 ? QString::fromUtf8(check.readAllStandardOutput()) : QString();
-            };
-            const QString mute = runPactl("get-sink-mute");
-            const QString volume = runPactl("get-sink-volume");
-            const QRegularExpression percent("(\\d+)%");
-            auto matches = percent.globalMatch(volume);
-            bool hasVolume = false;
-            bool audibleVolume = false;
-            while (matches.hasNext()) {
-                hasVolume = true;
-                audibleVolume |= matches.next().captured(1).toInt() > 0;
-            }
-            m_audioSilent = mute.contains("yes", Qt::CaseInsensitive) || (hasVolume && !audibleVolume);
-        }
-    }
     QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
     if (!chromecast && !pin.isEmpty()) env.insert("DOUBLETAKE_CODE", pin);
     else env.remove("DOUBLETAKE_CODE");

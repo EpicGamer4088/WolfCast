@@ -127,13 +127,6 @@ ApplicationWindow {
                 }
                 CheckBox { id: audio; text: qsTr("Systemton übertragen"); checked: false }
             }
-            Label {
-                Layout.fillWidth: true
-                visible: audio.checked
-                text: qsTr("Für Systemton muss die lokale Standardausgabe eingeschaltet sein und Lautstärke über 0 haben.")
-                wrapMode: Text.WordWrap
-                color: "#a5aab4"
-            }
             Button {
                 Layout.fillWidth: true
                 highlighted: true
