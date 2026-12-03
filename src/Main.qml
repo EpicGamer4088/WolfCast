@@ -113,7 +113,7 @@ ApplicationWindow {
                     CheckBox {
                         id: extend
                         enabled: backend.canExtend() && !backend.streaming
-                        text: qsTr("Desktop erweitern (experimentell)")
+                        text: qsTr("Desktop erweitern")
                     }
                     ToolButton {
                         text: "⚙"

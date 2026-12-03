@@ -76,6 +76,9 @@ or AirPlay. It includes locally rebuilt CastMirror and Doubletake senders.
 %license /usr/share/licenses/wolfcast/CASTMIRROR-NOTICE
 
 %changelog
+* Thu Dec 03 2026 Tim Platzer <noreply@github.com> - 0.6.2-1
+- Present desktop extension as a supported feature
+
 * Thu Dec 03 2026 Tim Platzer <noreply@github.com> - 0.6.1-1
 - Add resolution settings for the extended monitor
 
