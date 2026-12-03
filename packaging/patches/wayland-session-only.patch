@@ -1,0 +1,89 @@
+--- a/castmirror/core/src/display_capture_wayland.cc
++++ b/castmirror/core/src/display_capture_wayland.cc
+@@ -392,19 +392,7 @@
+     g_variant_builder_add(&select_builder,
+                           "{sv}",
+                           "persist_mode",
+-                          g_variant_new_uint32(extend ? 0 : 2));
+-
+-    const auto& cfg = ConfigStore::Instance().Get();
+-    // Only pass a restore_token when the requested kind matches the kind we
+-    // previously persisted a token for. A monitor token won't restore a
+-    // window source and vice-versa; mismatched tokens make the portal error.
+-    if (!extend && !cfg.portal_restore_token.empty() &&
+-        CaptureSourceKindFromString(cfg.last_source_kind) == requested_source_.kind) {
+-      g_variant_builder_add(&select_builder,
+-                            "{sv}",
+-                            "restore_token",
+-                            g_variant_new_string(cfg.portal_restore_token.c_str()));
+-    }
++                          g_variant_new_uint32(0));
+ 
+     GVariant* select_results = nullptr;
+     if (!CallPortalRequest(
+@@ -482,14 +470,6 @@
+       }
+     }
+     g_variant_unref(streams);
+-
+-    const char* new_restore_token = nullptr;
+-    if (g_variant_lookup(start_results, "restore_token", "&s", &new_restore_token)) {
+-      if (new_restore_token && new_restore_token[0] != '\0') {
+-        ConfigStore::Instance().Mutable().portal_restore_token = new_restore_token;
+-        ConfigStore::Instance().Save();
+-      }
+-    }
+ 
+     g_variant_unref(start_results);
+     if (*out_node_id == 0) {
+--- a/doubletake/internal/airplay/capture.go
++++ b/doubletake/internal/airplay/capture.go
+@@ -2573,7 +2573,7 @@
+ // permission and returns a PipeWire node ID, an fd for the portal's PipeWire remote,
+ // the retained portal session (which must stay open for capture and retries), and a
+ // fresh restore token when the portal grants persistence.
+-func requestScreencast(ctx context.Context, restoreToken string, showCursor bool, dimensions *[2]int, onSource func(SourceInfo)) (uint32, *os.File, pipeWirePortalSession, string, error) {
++func requestScreencast(ctx context.Context, _ string, showCursor bool, dimensions *[2]int, onSource func(SourceInfo)) (uint32, *os.File, pipeWirePortalSession, string, error) {
+ 	ctx = normalizeContext(ctx)
+ 	conn, err := dbus.ConnectSessionBus()
+ 	if err != nil {
+@@ -2663,12 +2663,8 @@
+ 		"multiple":     dbus.MakeVariant(false),
+ 		"cursor_mode":  dbus.MakeVariant(cursorMode),
+ 	}
+-	if portalVersion >= 4 && sourceType != 4 {
+-		selectOpts["persist_mode"] = dbus.MakeVariant(uint32(2))
+-		if restoreToken != "" {
+-			selectOpts["restore_token"] = dbus.MakeVariant(restoreToken)
+-			dbg("[CAPTURE] requesting screencast restore with saved token")
+-		}
++	if portalVersion >= 4 {
++		selectOpts["persist_mode"] = dbus.MakeVariant(uint32(0))
+ 	}
+ 
+ 	selectCtx, cancelSelect := context.WithTimeout(ctx, portalControlPhaseTimeout)
+@@ -2717,15 +2713,6 @@
+ 		})
+ 	if err != nil {
+ 		return 0, nil, nil, "", fmt.Errorf("start response: %w", err)
+-	}
+-
+-	newRestoreToken := ""
+-	if variant, ok := startResult["restore_token"]; ok {
+-		value, ok := variant.Value().(string)
+-		if !ok {
+-			return 0, nil, nil, "", fmt.Errorf("unexpected restore token type: %T", variant.Value())
+-		}
+-		newRestoreToken = value
+ 	}
+ 
+ 	// Extract PipeWire node ID from the result
+@@ -2796,7 +2783,7 @@
+ 	}
+ 
+ 	sessionTransferred = true
+-	return nodeID, pwFile, portalSession, newRestoreToken, nil
++	return nodeID, pwFile, portalSession, "", nil
+ }
+ 
+ func portalStreamDimensions(properties map[string]dbus.Variant) (int, int, bool) {

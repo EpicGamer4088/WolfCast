@@ -5,18 +5,20 @@ BUILD_DIR="${WOLFCAST_BUILD_DIR:-$ROOT/build}"
 JOBS="${WOLFCAST_JOBS:-4}"
 mkdir -p "$BUILD_DIR/sources" "$BUILD_DIR/bin"
 
-if [ ! -f "$BUILD_DIR/sources/castmirror/CMakeLists.txt" ]; then
-    tar -xzf "$ROOT/vendor/sources/castmirror-1.0.4-wolfcast-source.tar.gz" -C "$BUILD_DIR/sources"
+SOURCE_DIR="$BUILD_DIR/sources"
+SOURCE_STAMP="$SOURCE_DIR/.wolfcast-inputs"
+source_inputs="$(cd "$ROOT" && sha256sum vendor/sources/*.tar.gz packaging/patches/*.patch)"
+if [ ! -f "$SOURCE_STAMP" ] || [ "$(cat "$SOURCE_STAMP")" != "$source_inputs" ] ||
+   [ ! -f "$SOURCE_DIR/castmirror/CMakeLists.txt" ] || [ ! -f "$SOURCE_DIR/doubletake/go.mod" ]; then
+    rm -f "$SOURCE_STAMP"
+    rm -rf "$SOURCE_DIR/castmirror" "$SOURCE_DIR/doubletake"
+    tar -xzf "$ROOT/vendor/sources/castmirror-1.0.4-wolfcast-source.tar.gz" -C "$SOURCE_DIR"
+    tar -xzf "$ROOT/vendor/sources/doubletake-0.7.0-wolfcast-source.tar.gz" -C "$SOURCE_DIR"
+    for source_patch in "$ROOT"/packaging/patches/*.patch; do
+        patch --batch --forward -d "$SOURCE_DIR" -p1 < "$source_patch"
+    done
+    printf '%s\n' "$source_inputs" > "$SOURCE_STAMP"
 fi
-if [ ! -f "$BUILD_DIR/sources/doubletake/go.mod" ]; then
-    tar -xzf "$ROOT/vendor/sources/doubletake-0.7.0-wolfcast-source.tar.gz" -C "$BUILD_DIR/sources"
-fi
-
-for source_patch in "$ROOT"/packaging/patches/*.patch; do
-    if ! patch --force --dry-run --reverse -d "$BUILD_DIR/sources" -p1 < "$source_patch" >/dev/null 2>&1; then
-        patch --batch --forward -d "$BUILD_DIR/sources" -p1 < "$source_patch"
-    fi
-done
 
 cmake -S "$BUILD_DIR/sources/castmirror" -B "$BUILD_DIR/castmirror" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release -DCASTMIRROR_BUILD_GUI=OFF -DBUILD_TESTING=OFF

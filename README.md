@@ -55,9 +55,9 @@ für Ton und AirPlay benötigt.
    Bei einem getrennten Netz können über das Zahnrad neben der Suche zusätzliche
    Suchnetze wie `192.168.50.0/24` gespeichert werden. Das Feld ist anfangs leer;
    mehrere Bereiche mit Komma trennen.
-3. **Bildschirm übertragen** drücken und bei Bedarf den Bildschirm im lokalen
-   Wayland-Freigabedialog auswählen. Wenn die Freigabe gespeichert wurde,
-   erscheint kein Dialog. Wenn AirPlay einen Code oder ein Passwort anfordert,
+3. **Bildschirm übertragen** drücken und den Bildschirm im lokalen Wayland-Freigabedialog
+   bei jeder Übertragung neu auswählen oder den virtuellen Bildschirm bestätigen.
+   Wenn AirPlay einen Code oder ein Passwort anfordert,
    dieses eingeben und **AirPlay-Code senden** wählen. Mit **Übertragung stoppen**
    beenden.
 

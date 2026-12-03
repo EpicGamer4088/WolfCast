@@ -81,7 +81,7 @@ Backend::Backend(QObject *parent) : QObject(parent) {
         m_status = m_audioSilent
             ? tr("Verbindung wird aufgebaut. Die lokale Standardausgabe ist stumm oder auf 0 %; Ton bleibt stumm.")
             : m_virtualMonitor.isEmpty()
-                ? tr("Verbindung wird aufgebaut … lokalen Bildschirm auswählen, falls ein Dialog erscheint.")
+                ? tr("Verbindung wird aufgebaut … unter Wayland die Bildschirmfreigabe bestätigen.")
                 : tr("Im Freigabedialog den zusätzlichen Monitor %1 auswählen.").arg(m_virtualMonitor);
         emit changed();
     });
