@@ -76,6 +76,9 @@ or AirPlay. It includes locally rebuilt CastMirror and Doubletake senders.
 %license /usr/share/licenses/wolfcast/CASTMIRROR-NOTICE
 
 %changelog
+* Fri Dec 04 2026 Tim Platzer <noreply@github.com> - 1.0.0-1
+- Release WolfCast 1.0
+
 * Thu Dec 03 2026 Tim Platzer <noreply@github.com> - 0.6.3-1
 - Remove misleading local volume warnings for system audio
 

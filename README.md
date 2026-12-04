@@ -8,12 +8,20 @@ andere Empfänger infrage, die Bildschirmspiegelung über eines dieser
 Protokolle anbieten. Die Kompatibilität hängt vom Empfänger und seiner
 Firmware ab. Miracast wird derzeit nicht unterstützt.
 
-Ein Cynap Pure Mini wurde über TCP erreicht und seine Chromecast-
-Geräteidentität mit Googles Cast-Zertifikatskette erfolgreich geprüft. Die
-lokale Wayland-Aufnahme lieferte nach der Portal-Korrektur Videobilder. Die
-tatsächliche Bildübertragung muss vor Ort mit sichtbarem Bildschirm geprüft werden.
-Chromecast muss auf der betreffenden Cynap-Netzwerkschnittstelle aktiv sein.
-Rechner und Cynap müssen über LAN oder WLAN erreichbar sein.
+## Kompatibilität
+
+| Distribution | Im Einsatz bestätigt |
+| --- | --- |
+| Arch Linux | Hyprland |
+| Fedora | GNOME und KDE Plasma unter Wayland |
+| Debian | Desktop-Sitzung nicht näher erfasst |
+
+Die Installationspakete zielen auf Arch Linux, Fedora 42 und Debian 13.
+Rechner und Empfänger müssen über das Netzwerk erreichbar sein. Für
+Chromecast muss der Empfänger den Cast-Dienst auf der verwendeten
+Netzwerkschnittstelle anbieten.
+
+Die Änderungen der Version 1.0 stehen in den [Versionshinweisen](CHANGELOG.md).
 
 Die Akzentfarbe folgt der lokalen Themendatei, falls vorhanden. Unter GNOME
 übernimmt WolfCast die eingestellte Akzentfarbe und reagiert auf Änderungen.
